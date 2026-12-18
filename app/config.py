@@ -1,0 +1,81 @@
+"""Configuration is external to Git. Invalid production settings fail closed."""
+import json
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from dotenv import dotenv_values
+
+from .workbook import check, day
+
+FILE_ID = re.compile(r"^[A-Za-z0-9_-]{6,200}$")
+
+
+@dataclass(frozen=True)
+class Config:
+    mode: str
+    origin: str
+    interval: int
+    years: dict
+    folders: dict
+    emails: frozenset = field(repr=False)
+    client: str = field(repr=False)
+    secret: str = field(repr=False)
+    book: str = field(repr=False)
+    scope: str
+    path: Path
+
+    @property
+    def secure(self):
+        return self.origin.startswith("https://")
+
+    @property
+    def callback(self):
+        return self.origin + "/auth/callback"
+
+    @classmethod
+    def from_env(cls, env=None):
+        e = env if env is not None else {**dotenv_values(".env"), **os.environ}
+        mode = e.get("WAVES_MODE", "drive")
+        check(mode in ("drive", "local"), "WAVES_MODE tidak valid.")
+        local = mode == "local"
+        origin = e.get("APP_ORIGIN", "http://127.0.0.1:8000" if local else "").rstrip("/")
+        url = urlsplit(origin)
+        loopback = url.hostname in ("127.0.0.1", "localhost")
+        check(url.hostname and not url.username and not url.password and not url.path and
+              not url.query and not url.fragment and
+              (url.scheme == "https" or url.scheme == "http" and loopback)
+              and (not local or loopback), "Periksa APP_ORIGIN dan mode akses.")
+        interval = int(e.get("SYNC_SECONDS", "300"))
+        check(60 <= interval <= 3600, "Interval harus 60–3600 detik.")
+        years = json.loads(e.get("PROGRAM_YEARS", "{}"))
+        last = ""
+        for key, pair in sorted(years.items()):
+            check(key in ("1", "2", "3", "4") and isinstance(pair, list) and len(pair)==2 and
+                  all(isinstance(x, str) and day(x) == x for x in pair) and last < pair[0] <= pair[1],
+                  "Tahun harus berurutan dan tidak tumpang tindih.")
+            last = pair[1]
+        folders = json.loads(e.get("DRIVE_FOLDERS", "{}"))
+        check(isinstance(folders, dict) and len(folders) <= 100, "Konfigurasi folder tidak valid.")
+        for key, spec in folders.items():
+            req = spec.get("required", [])
+            check(key.isdecimal() and FILE_ID.fullmatch(spec.get("id","")) and
+                  isinstance(spec.get("title"), str) and spec["title"].strip() and
+                  isinstance(req, list) and all(isinstance(x,str) and x.strip() for x in req)
+                  and len(req)==len(set(req)), "Periksa ID, judul dan daftar nama berkas.")
+        emails = frozenset(x.strip().lower() for x in e.get("ALLOWED_EMAILS","").split(",") if x.strip())
+        client, secret, book = [e.get(k,"").strip() for k in
+                                ("GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","DRIVE_WORKBOOK_ID")]
+        scope = e.get("DRIVE_SCOPE","drive.file")
+        check(scope in ("drive.file","drive.readonly"), "Scope tidak didukung.")
+        path = Path(e.get("WAVES_XLSX","private/tracker.xlsx")).resolve()
+        if not local:
+            check(emails and all("@" in v and "*" not in v for v in emails) and
+                  client.endswith(".apps.googleusercontent.com") and secret and FILE_ID.fullmatch(book),
+                  "Konfigurasi Google atau daftar akses belum lengkap.")
+        else:
+            check(path.is_file() and path.suffix.lower()==".xlsx", "Atur WAVES_XLSX ke berkas lokal.")
+        return cls(mode,origin,interval,years,folders,emails,client,secret,book,
+                   "https://www.googleapis.com/auth/"+scope,path)

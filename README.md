@@ -8,7 +8,7 @@ Repositori publik ini hanya menyimpan source code, dokumentasi teknis, konfigura
 
 ## Mulai di komputer sendiri
 
-Siapkan Python 3.12 dan salinan XLSX asli yang memiliki lima lembar WAVES. Clone repositori ini atau ekstrak arsip kode, lalu buka Terminal dari direktori yang memuat README ini, lalu jalankan perintah berikut pada macOS atau Linux.
+Siapkan Python 3.12 dan salinan XLSX yang sesuai dengan kontrak importer. Clone repositori ini atau ekstrak arsip kode, lalu buka Terminal dari direktori yang memuat README ini, lalu jalankan perintah berikut pada macOS atau Linux.
 
 ```bash
 python3.12 -m venv .venv
@@ -33,12 +33,12 @@ Mode lokal hanya untuk komputer tepercaya. Layanan terikat ke loopback tanpa log
 ## Cara membaca dashboard
 
 1. **Ringkasan** menampilkan persentase berbobot, jumlah laporan, tugas bertenggat dan tugas yang perlu perhatian. Klik kolom bulan, legenda outcome, atau mitra untuk membuka tugas terkait.
-2. **Aktivitas** menyajikan urutan Tahun → Outcome → Output → Aktivitas → Tugas. Klik kode atau baris untuk melihat target, indikator, PIC, jadwal dan alamat sel. Periksa menu **Indikator** dan **FSTP** untuk informasi di luar rincian tugas.
+2. **Aktivitas** menyajikan urutan Tahun → Outcome → Output → Aktivitas → Tugas. Klik kode atau baris untuk melihat target, indikator, PIC, jadwal dan alamat sel. Periksa menu **Indikator** dan **Baris tambahan** untuk informasi di luar rincian tugas.
 3. **Tahun 1–4** menggunakan rentang resmi yang diatur admin. Jika belum tersedia, pengguna dapat memasukkan periode sementara. Periode sementara hanya hidup di tab saat ini hingga dimuat ulang. Pilihan seluruh periode mencakup tugas tanpa tenggat.
 4. **Kalender** memiliki pilihan mulai, tenggat dan rentang. Gantt menunjukkan interval inklusif dari tanggal mulai hingga akhir. Deskripsi tugas yang panjang dapat dibaca dengan membuka rinciannya.
 5. **Capaian** membedakan belum diisi, nol, sebagian dan selesai. Penanda terlambat terpisah. Capaian per bulan memakai bulan tenggat karena sumber tidak mencatat waktu setiap perubahan progres.
 6. **Dokumen** menampilkan tautan sumber dan folder per aktivitas jika dipetakan. Nama persis berkas yang disyaratkan dibandingkan dengan nama yang terlihat oleh pengguna. Kelayakan isi dan persetujuan administrasi perlu diperiksa oleh tim.
-7. **Sumber & validasi** menyediakan pemeriksaan silang dengan lembar mitra dan rumus Dashboard. K menandai baris Kalender Konsorsium. D menandai baris Dashboard. Contohnya K123 berarti baris 123, sedangkan AB123 adalah sel realisasi pada baris itu.
+7. **Sumber & validasi** menyediakan pemeriksaan silang dengan lembar mitra dan rumus Dashboard. Identitas baris membantu penelusuran nilai pada berkas sumber.
 8. Tekan **/** untuk pencarian dan Enter untuk menerapkan. Filter waktu memakai tanggal akhir secara inklusif. Ekspor CSV memuat tugas terfilter, basis tanggal WIB, identitas baris, dan SHA-256. Perlakukan hasil ekspor sebagai data privat.
 
 ## Menjalankan dengan akun Google
