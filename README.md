@@ -1,0 +1,81 @@
+# WAVES · Integrated Program Monitoring and Progress Dashboard
+
+Aplikasi pemantauan konsorsium berbahasa Indonesia. Kode program dan data operasional disimpan secara terpisah. Excel adalah sumber kebenaran. Aplikasi hanya membaca dan mengekspor data. Perubahan realisasi tetap dilakukan oleh pemilik tracker di Excel.
+
+## Pemisahan kode dan data
+
+Repositori publik ini hanya menyimpan source code, dokumentasi teknis, konfigurasi contoh kosong dan pengujian sintetis. Data operasional, hasil audit, daftar anggota, ID berkas/folder, tautan dokumen internal, snapshot, kredensial dan file .env harus berada di penyimpanan privat atau secret manager server. Tampilan dengan data nyata berjalan di backend yang dilindungi autentikasi. Jangan menaruh snapshot atau konfigurasi runtime di GitHub Pages.
+
+## Mulai di komputer sendiri
+
+Siapkan Python 3.12 dan salinan XLSX asli yang memiliki lima lembar WAVES. Clone repositori ini atau ekstrak arsip kode, lalu buka Terminal dari direktori yang memuat README ini, lalu jalankan perintah berikut pada macOS atau Linux.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python scripts/validate.py "/lokasi/berkas/Tracker.xlsx"
+python scripts/local.py "/lokasi/berkas/Tracker.xlsx"
+```
+
+Ganti argumen terakhir dengan jalur berkas Anda. Di macOS, seret berkas Excel ke Terminal setelah mengetik perintah dan satu spasi untuk memasukkan jalur yang benar. Buka [dashboard lokal](http://127.0.0.1:8000). Hentikan dengan Ctrl+C. Bila port dipakai, tambahkan `--port 8010` dan sesuaikan alamatnya.
+
+Di Windows PowerShell, perintah awalnya sebagai berikut.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe scripts\local.py "C:\Data\Tracker.xlsx"
+```
+
+Mode lokal hanya untuk komputer tepercaya. Layanan terikat ke loopback tanpa login. Jangan mengeksposnya lewat tunnel atau proxy. Simpan workbook di luar repositori. Perubahan berkas lokal dibaca kembali setiap 300 detik saat tab aktif atau melalui **Sumber & validasi → Sinkronkan**.
+
+## Cara membaca dashboard
+
+1. **Ringkasan** menampilkan persentase berbobot, jumlah laporan, tugas bertenggat dan tugas yang perlu perhatian. Klik kolom bulan, legenda outcome, atau mitra untuk membuka tugas terkait.
+2. **Aktivitas** menyajikan urutan Tahun → Outcome → Output → Aktivitas → Tugas. Klik kode atau baris untuk melihat target, indikator, PIC, jadwal dan alamat sel. Periksa menu **Indikator** dan **FSTP** untuk informasi di luar rincian tugas.
+3. **Tahun 1–4** menggunakan rentang resmi yang diatur admin. Jika belum tersedia, pengguna dapat memasukkan periode sementara. Periode sementara hanya hidup di tab saat ini hingga dimuat ulang. Pilihan seluruh periode mencakup tugas tanpa tenggat.
+4. **Kalender** memiliki pilihan mulai, tenggat dan rentang. Gantt menunjukkan interval inklusif dari tanggal mulai hingga akhir. Deskripsi tugas yang panjang dapat dibaca dengan membuka rinciannya.
+5. **Capaian** membedakan belum diisi, nol, sebagian dan selesai. Penanda terlambat terpisah. Capaian per bulan memakai bulan tenggat karena sumber tidak mencatat waktu setiap perubahan progres.
+6. **Dokumen** menampilkan tautan sumber dan folder per aktivitas jika dipetakan. Nama persis berkas yang disyaratkan dibandingkan dengan nama yang terlihat oleh pengguna. Kelayakan isi dan persetujuan administrasi perlu diperiksa oleh tim.
+7. **Sumber & validasi** menyediakan pemeriksaan silang dengan lembar mitra dan rumus Dashboard. K menandai baris Kalender Konsorsium. D menandai baris Dashboard. Contohnya K123 berarti baris 123, sedangkan AB123 adalah sel realisasi pada baris itu.
+8. Tekan **/** untuk pencarian dan Enter untuk menerapkan. Filter waktu memakai tanggal akhir secara inklusif. Ekspor CSV memuat tugas terfilter, basis tanggal WIB, identitas baris, dan SHA-256. Perlakukan hasil ekspor sebagai data privat.
+
+## Menjalankan dengan akun Google
+
+Ikuti [panduan deployment](docs/DEPLOYMENT.md) untuk OAuth, hak akses Drive, daftar anggota, pengaturan empat tahun, GitHub, HTTPS, Docker, pengujian integrasi nyata dan pemulihan. Mode bawaan server memerlukan konfigurasi lengkap dan menolak mulai jika ada bagian wajib yang kosong. Panduan [kontrak data](docs/DATA.md) menjelaskan rumus, status dan batas pembacaan. Lihat [hasil verifikasi](docs/VERIFICATION.md) untuk cakupan pengujian.
+
+## Struktur
+
+| Jalur | Peran |
+| --- | --- |
+| app/workbook.py | Memeriksa paket XLSX, mengurai referensi rumus, mencocokkan lembar mitra dan menghitung ringkasan |
+| app/config.py | Memeriksa konfigurasi lingkungan, periode, daftar akses dan pemetaan |
+| app/google.py | OIDC, PKCE, verifikasi tanda tangan dan penyegaran token |
+| app/sync.py | Membaca versi workbook, izin, daftar berkas dan perubahan per sesi |
+| app/main.py | Server ASGI FastAPI, sesi, keamanan, rute dan aset statis |
+| web/ | Antarmuka, grafik SVG dan CSS, logika filter dan ekspor. Font Inter lokal dengan lisensi OFL |
+| scripts/ | Peluncur lokal dan pemeriksa workbook |
+| tests/ | Uji parser, API, otorisasi, Drive, model JavaScript dan peramban |
+| .github/workflows/checks.yml | Pemeriksaan otomatis saat push, pull request atau pemicu manual |
+| Dockerfile, Caddyfile | Kontainer backend dan konfigurasi reverse proxy HTTPS |
+
+## Uji ulang
+
+```bash
+python -m unittest discover -s tests -v
+node --check web/app.js
+node --check web/icons.js
+node --test tests/model.test.js
+WAVES_TEST_XLSX="/lokasi/berkas/Tracker.xlsx" python -m unittest discover -s tests -v
+```
+
+Pemeriksaan opsional WAVES_TEST_XLSX memakai berkas privat yang Anda sediakan secara lokal dan membandingkan formula cache dengan hasil penghitungan bila tersedia. Jangan menjalankannya dengan berkas operasional di CI publik. Gunakan `scripts/validate.py` untuk memeriksa workbook. Uji browser terpisah membutuhkan Node 22 atau lebih baru untuk uji model serta Playwright Python berikut.
+
+```bash
+python -m pip install playwright==1.62.0
+python -m playwright install chromium firefox webkit
+python tests/browser.py
+```
+
+CI memakai workbook sintetis yang dibuat sementara di dalam pengujian. Seluruh jalur aplikasi produksi membaca berkas nyata dan tidak memuat data contoh.
