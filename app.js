@@ -31,7 +31,7 @@ const yearLabel=()=>year?'Tahun '+year:'Seluruh periode';
 const layout=()=>data.layout;
 const field=(raw,role)=>raw?.[layout().roles[role]];
 const sourceName=key=>layout().names[key]||key;
-const account=()=>data.mode==='drive'?data.email:'Excel lokal';
+const account=()=> 'Pratinjau publik';
 function notify(msg){
  $('#toast').textContent=msg; clearTimeout(noticeTimer);
  noticeTimer=setTimeout(()=>$('#toast').textContent='',4200);
@@ -51,7 +51,7 @@ function shell(){
  root.innerHTML=sidebar()+'<div class="workspace"><header>'+ico('menu','menu','Buka atau tutup navigasi')+
  '<form id="search" role="search">'+icon('search')+'<input autocomplete="off" aria-label="Cari tugas atau aktivitas" name="q" placeholder="Cari aktivitas, kode, atau PIC..." value="'+attr(f.q)+'"><kbd>/</kbd></form>'+
  '<div class="tools"><span class="today">'+icon('calendar',18)+today+'</span>'+btn('alerts',icon('bell',21)+(all.some(t=>checkDue(t,now)||overdue(t,now))?'<b></b>':''),'icon bell','Perlu perhatian')+
- '<div class="vline"></div>'+btn('account','<span class="avatar">'+(data.email?esc(data.email.slice(0,2).toUpperCase()):'W')+'</span><span class="acc"><strong>'+esc(data.email?.split('@')[0]||'Konsorsium')+'</strong><small>'+esc(account())+'</small></span>'+icon('down',16),'account','Akun dan sumber data')+'</div></header><main id="main"></main></div>';
+ '<div class="vline"></div>'+btn('account','<span class="avatar">'+(data.email?esc(data.email.slice(0,2).toUpperCase()):'W')+'</span><span class="acc"><strong>'+esc('Mode demo')+'</strong><small>'+esc(account())+'</small></span>'+icon('down',16),'account','Akun dan sumber data')+'</div></header><main id="main"></main></div>';
  render();
 }
 function activeRows(){
@@ -63,14 +63,14 @@ function render(){
  const filters=entries(f).filter(([,v])=>v);
  const range=yearRange();
  const scope=year?yearLabel()+(range?' · '+range.map(dateText).join(' – ')+(tempYears[year]?' · sementara':''):''):'Seluruh periode';
- const subtitle=page==='db'?'Validasi sumber dan rujukan sel':('Konsorsium WAVES <i>·</i> '+scope);
+ const subtitle=page==='db'?'Sumber ilustratif · tanpa workbook':('Contoh tampilan WAVES <i>·</i> '+scope);
  const chapters={home:summary,list:activities,calendar:calendarView,gantt:ganttView,chart:analytics,folder:documents,db:sources};
  const chips=filters.map(([k,v])=>btn('remove:'+k,esc(fields[k]+' • '+(k==='status'?STATUS[v]:k==='deadline'?deadlineLabels[v]:k==='month'?monthText(v):k==='group'?'D'+v:v))+icon('close',14),'chip')).join('');
  const controls=page==='db'?syncControl():btn('filters',icon('filter',17)+'Filter'+(filters.length?' ('+filters.length+')':''),'border')+btn('export',icon('download',18)+'Ekspor CSV','primary');
- $('#main').innerHTML='<div class="intro"><div><h1>'+titles[page]+'</h1><p>'+subtitle+(data.mode==='drive'?' <i>·</i> <span id="last">Sinkron '+esc(stamp(data.synced))+'</span>':'')+'</p></div><div class="actions">'+controls+'</div></div>'+
+ $('#main').innerHTML='<div class="demo-notice" role="note"><strong>'+icon('info',19)+' PRATINJAU PUBLIK</strong><span>Data simulasi untuk memperlihatkan fitur; bukan realisasi WAVES. Login dan Google Drive belum terhubung.</span></div><div class="intro"><div><h1>'+titles[page]+'</h1><p>'+subtitle+(data.mode==='drive'?' <i>·</i> <span id="last">Sinkron '+esc(stamp(data.synced))+'</span>':'')+'</p></div><div class="actions">'+controls+'</div></div>'+
  ((filters.length||year)&&page!=='db'?'<div class="chips">'+(year?btn('reset',yearLabel()+icon('close',14),'chip'):'')+(year&&tempYears[year]?btn('editYear','Ubah periode','text'):'')+chips+btn('reset','Hapus filter','text')+'</div>':'')+
  (year&&!range&&page!=='db'?panel('Tahun '+year,yearForm()):chapters[page]());
- document.title=titles[page]+' · WAVES';
+ document.title=titles[page]+' · DEMO WAVES';
 }
 function yearForm(){
  const [from,to]=tempYears[year]||['',''];
@@ -222,11 +222,11 @@ function analytics(){
  }).join('')));
 }
 function syncControl(){
- return btn('sync',icon('sync',16)+(pending?'Memeriksa…':'Sinkronkan'),'border');
+ return badge('Mode pratinjau','s2');
 }
 function docBody(g){
  const doc=data.documents?.[g.id];
- if(!doc) return '<p class="desc">Folder belum dipetakan untuk aktivitas ini.</p>';
+ if(!doc) return '<p class="desc">Tidak ada berkas yang disertakan dalam pratinjau publik.</p>';
  if(doc.error)return empty('Folder tidak dapat diperiksa. Verifikasi akses atau pemetaan.');
  return '<div class="pad">'+link(doc.url,'Buka folder Google Drive')+'<p>'+(!doc.required.length?'Daftar persyaratan belum ditentukan.':doc.missing.length?'Belum ditemukan sesuai nama persis — '+esc(doc.missing.join(', ')):'Semua nama berkas yang disyaratkan ditemukan. Isi belum diverifikasi.')+'</p></div>'+
  (doc.files.length?table(['Nama','Terakhir diubah'],doc.files.map(x=>'<tr><td>'+link(x.url,x.name)+'</td><td>'+stamp(x.modifiedTime)+'</td></tr>').join('')):empty('Tidak ada berkas yang terlihat.'));
@@ -250,7 +250,7 @@ function sources(){
  const diffs=Object.values(data.partners).flat().filter(r=>r.changes.some(c=>[layout().roles.start,layout().roles.end].includes(c)));
  let content;
  if(sourceTab==='summary'){
-  content=panel('Sumber data','<div class="pad"><b>'+esc(data.filename)+'</b><p>'+esc(account())+' · '+(data.synced?'Sinkronisasi terakhir '+stamp(data.synced):'Salinan tetap dari Excel, tanpa sinkronisasi Drive.')+'</p><p class="hash">SHA-256 · '+esc(data.digest)+'</p><p>'+esc(data.changes||'')+'</p></div>',syncControl())+
+  content=panel('Sumber data','<div class="pad"><b>'+esc(data.filename)+'</b><p>'+esc(account())+' · '+(data.synced?'Sinkronisasi terakhir '+stamp(data.synced):'Data simulasi dalam browser, tanpa Excel dan Drive.')+'</p><p class="hash">SHA-256 · '+esc(data.digest)+'</p><p>'+esc(data.changes||'')+'</p></div>',syncControl())+
   panel('Pemeriksaan data','<div class="pad"><p>'+data.groups.length+' aktivitas dan '+all.length+' tugas unik berdasarkan rujukan rumus ringkasan. '+all.filter(t=>!t.pic).length+' tugas belum mencantumkan PIC.</p>'+
   '<p>'+diffs.length+' baris mitra dengan satu rujukan kalender memiliki tanggal tertulis yang berbeda atau mengisi tanggal kosong. Nilai mitra disajikan terpisah. Baris tersembunyi diberi penanda.</p><p>Daftar di bawah memakai semua baris sumber. Satu tugas dapat memiliki beberapa catatan.</p></div>'+
   table(['Baris','Catatan'],data.issues.map(([r,msg])=>'<tr><td>'+btn('task:'+r,'K'+r,'code')+'</td><td>'+esc(msg)+'</td></tr>').join('')),btn('method','Metode hitung','text'));
@@ -299,7 +299,7 @@ function exportCSV(){
  const grid=[['Baris kalender','Baris Dashboard','Outcome','Output','Aktivitas','Nama aktivitas','Kode tugas','Tugas','Mitra','PIC tugas','Mulai','Tenggat','Status','Penanda','Target (%)','Realisasi (%)','Catatan','Sumber','Tanggal evaluasi WIB','SHA-256'],
  ...rows.map(t=>[t.row,t.group,t.outcome,t.output,t.act.code,t.act.title,t.code,t.title,t.partner,t.pic,t.start,t.end,STATUS[status(t.value)],overdue(t,now)?'Terlambat':checkDue(t,now)?'Perlu konfirmasi':'',100*t.target,t.value==null?'':100*t.value,field(data.master[t.row],'note'),field(data.master[t.row],'reference'),now,data.digest])];
  const blob=new Blob(['\uFEFF'+grid.map(r=>r.map(sanitize).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='WAVES-'+now+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='DEMO-WAVES-'+now+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 function showInfo(){
  openDrawer('Metode hitung','<h3>Capaian tercatat</h3><p>Setiap aktivitas mendapat bobot sama. Capaian aktivitas adalah jumlah realisasi numerik dibagi seluruh tugas terkait. Nilai kosong tidak menambah pembilang. Hasil 0% tanpa laporan belum memberi informasi tentang pelaksanaan.</p><h3>Pelaporan</h3><p>Rata-rata proporsi tugas yang memiliki angka per aktivitas. Grafik bulanan memakai bulan tenggat, bukan waktu realisasi. Filter menghitung ulang rumus pada tugas yang tampil. Rincian induk menampilkan aktivitas lengkap.</p><h3>Status</h3><p>Kosong berarti belum diisi. Nilai 0 berarti belum dimulai. Antara 0 dan 100% berarti berjalan. Tepat 100% berarti selesai. Progres tugas berbeda dari volume indikator.</p><p>Tenggat sebelum hari ini (WIB) dengan nilai di bawah target ditandai terlambat. Tanpa nilai perlu konfirmasi. Dokumen tidak mengubah progres.</p><h3>Hierarki</h3><p>Kode menentukan outcome dan output. Identitas baris mempertahankan aktivitas dengan kode berulang. Baris pembanding tidak menambah jumlah tugas. PIC tugas ditampilkan sesuai sumber.</p>');
@@ -324,10 +324,8 @@ function handle(action){
  if(a==='group')return groupDetail(b);
  if(a==='filters')return filters();
  if(a==='export')return exportCSV();
- if(a==='sync')return load(true);
- if(a==='logout')return logout();
  if(a==='partners')return openDrawer('Pembagian tugas','<p>Setiap tugas dihitung sekali menurut label mitra pemantauan dari sumber, termasuk label gabungan.</p>');
- if(a==='account')return openDrawer('Akun dan sumber','<h3>'+esc(account())+'</h3><p>'+esc(data.filename)+'</p><p>'+(data.synced?'Sinkronisasi terakhir '+stamp(data.synced):'Berkas Excel lokal. Integrasi Google tersedia di aplikasi server.')+'</p><div class="actions wrap">'+btn('nav:db','Sumber & validasi','border')+(data.mode==='drive'?btn('logout','Keluar','primary'):'')+'</div>');
+ if(a==='account')return openDrawer('Akun dan sumber','<h3>'+esc(account())+'</h3><p>'+esc(data.filename)+'</p><p>'+(data.synced?'Sinkronisasi terakhir '+stamp(data.synced):'Pratinjau publik tanpa data asli. Integrasi Google tersedia pada aplikasi backend.')+'</p><div class="actions wrap">'+btn('nav:db','Sumber & validasi','border')+(data.mode==='drive'?btn('logout','Keluar','primary'):'')+'</div>');
  if(a==='method')return showInfo();
  if(a==='alerts'||a==='attention'){
   const arr=a==='alerts'?all:rows;
@@ -391,36 +389,6 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape')document.body.classList.remove('open');
  if(e.key==='/'&&!dialog.open&&$('#search input')&&!e.target.matches('input,select,textarea')){e.preventDefault();$('#search input').focus()}
 });
-function login(message){
- clearInterval(syncTimer);dialog.close();data=null;all=[];rows=[];f={};year='';dialog.replaceChildren();clearTimeout(noticeTimer);$('#toast').textContent='';
- root.innerHTML='<div class="login"><div>'+logo+'<h1>Pemantauan program</h1><p>'+esc(message)+'</p><a class="primary" href="/auth/login">Masuk dengan Google</a><p>Akses terbatas bagi akun yang terdaftar dan memiliki izin atas berkas program.</p></div></div>';
-}
-async function logout(){
- try{const res=await fetch('/auth/logout',{method:'POST',headers:{'X-Waves':'1'}});if(!res.ok)throw Error();location.replace('/')}
- catch{notify('Gagal keluar. Periksa koneksi dan ulangi.')}
-}
-async function load(manual=false){
- if(pending)return;
- pending=true;
- try{
-   if(manual)notify('Memeriksa perubahan…');
-   const res=await fetch('/api/data',{cache:'no-store',headers:{'X-Waves':'1'}});
-   if(res.status===401)return login(location.search.includes('denied')?'Akun atau izin tidak memenuhi persyaratan.':'Masuk untuk membuka data konsorsium.');
-   if(res.status===403)return login('Akses berkas ditolak. Periksa izin Drive dan cakupan OAuth.');
-   if(!res.ok)throw Error((await res.json()).detail||'Sinkronisasi tidak berhasil.');
-   const next=await res.json();
-  const redraw=!data||manual||!!$('#stale')||data.digest!==next.digest||data.docDigest!==next.docDigest||now!==jakarta();
-  data=next;lastSync=Date.now();now=jakarta();pending=false;
-  if(redraw){all=joinData(data);dialog.close();shell()}
-  else if(page==='db'&&!dialog.open&&!document.activeElement.matches('input'))render();
-  if($('#last'))$('#last').textContent='Sinkron '+stamp(data.synced);
-  if(manual)notify(data.changes||'Data telah diperiksa.');
-  if(!syncTimer)syncTimer=setInterval(()=>{if(!document.hidden)load()},data.interval*1000);
- }catch(e){
-  const msg=e.message||'Sumber tidak dapat dimuat.';
-  if(!data)root.innerHTML='<div class="loading">'+esc(msg)+btn('sync','Coba lagi','border')+btn('logout','Keluar','border')+'</div>';
-  else {notify('Data lama · '+msg);if(!$('#stale'))$('#main').insertAdjacentHTML('beforebegin','<div id="stale">Sinkronisasi gagal. Data terakhir '+esc(stamp(data.synced))+'</div>')}
- }finally{pending=false}
-}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&data&&Date.now()-lastSync>30000)load()});
-load();
+data=createDemoData(now);
+all=joinData(data);
+shell();
