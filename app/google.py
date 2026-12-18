@@ -31,7 +31,7 @@ def start(config):
     challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
     params = dict(response_type="code", client_id=config.client, redirect_uri=config.callback,
                   scope="openid email "+config.scope+(" https://www.googleapis.com/auth/drive.install"
-                        if config.scope.endswith("/drive.file") else ""),
+                        if "https://www.googleapis.com/auth/drive.file" in config.scopes else ""),
                   access_type="offline", prompt="select_account",
                   nonce=flow["nonce"], state=flow["state"], code_challenge=challenge,
                   code_challenge_method="S256")
@@ -56,7 +56,7 @@ async def finish(http, config, flow, code, state):
             and secrets.compare_digest(flow["state"], state))
     tokens = await exchange(http, config, grant_type="authorization_code", code=code,
                             code_verifier=flow["verifier"], redirect_uri=config.callback)
-    require(config.scope in tokens.get("scope","").split())
+    require(set(config.scopes) <= set(tokens.get("scope","").split()))
     token = tokens["id_token"]
     header = jwt.get_unverified_header(token)
     require(header.get("alg")=="RS256" and header.get("kid"))

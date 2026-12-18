@@ -1,6 +1,6 @@
 # WAVES · Integrated Program Monitoring and Progress Dashboard
 
-Aplikasi pemantauan konsorsium berbahasa Indonesia. Kode program dan data operasional disimpan secara terpisah. Excel adalah sumber kebenaran. Aplikasi hanya membaca dan mengekspor data. Perubahan realisasi tetap dilakukan oleh pemilik tracker di Excel.
+Aplikasi pemantauan konsorsium berbahasa Indonesia. Kode program dan data operasional disimpan secara terpisah. Excel adalah sumber kebenaran. Aplikasi membaca dan mengekspor data; unggahan dokumen pendukung ke folder Drive dapat diaktifkan secara terpisah. Perubahan realisasi tetap dilakukan oleh pemilik tracker di Excel.
 
 ## Pemisahan kode dan data
 
@@ -37,7 +37,7 @@ Mode lokal hanya untuk komputer tepercaya. Layanan terikat ke loopback tanpa log
 3. **Tahun 1–4** menggunakan rentang resmi yang diatur admin. Jika belum tersedia, pengguna dapat memasukkan periode sementara. Periode sementara hanya hidup di tab saat ini hingga dimuat ulang. Pilihan seluruh periode mencakup tugas tanpa tenggat.
 4. **Kalender** memiliki pilihan mulai, tenggat dan rentang. Gantt menunjukkan interval inklusif dari tanggal mulai hingga akhir. Deskripsi tugas yang panjang dapat dibaca dengan membuka rinciannya.
 5. **Capaian** membedakan belum diisi, nol, sebagian dan selesai. Penanda terlambat terpisah. Capaian per bulan memakai bulan tenggat karena sumber tidak mencatat waktu setiap perubahan progres.
-6. **Dokumen** menampilkan tautan sumber dan folder per aktivitas jika dipetakan. Nama persis berkas yang disyaratkan dibandingkan dengan nama yang terlihat oleh pengguna. Kelayakan isi dan persetujuan administrasi perlu diperiksa oleh tim.
+6. **Dokumen** menampilkan tautan sumber dan folder per aktivitas jika dipetakan. Anggota yang terdaftar dan memiliki izin menambah berkas dapat mengunggah dokumen baru langsung ke folder aktivitas setelah admin mengaktifkan fitur. Nama persis berkas yang disyaratkan dibandingkan dengan nama yang terlihat oleh pengguna. Kelayakan isi dan persetujuan administrasi perlu diperiksa oleh tim.
 7. **Sumber & validasi** menyediakan pemeriksaan silang dengan lembar mitra dan rumus Dashboard. Identitas baris membantu penelusuran nilai pada berkas sumber.
 8. Tekan **/** untuk pencarian dan Enter untuk menerapkan. Filter waktu memakai tanggal akhir secara inklusif. Ekspor CSV memuat tugas terfilter, basis tanggal WIB, identitas baris, dan SHA-256. Perlakukan hasil ekspor sebagai data privat.
 
@@ -52,6 +52,7 @@ Ikuti [panduan deployment](docs/DEPLOYMENT.md) untuk OAuth, hak akses Drive, daf
 | app/workbook.py | Memeriksa paket XLSX, mengurai referensi rumus, mencocokkan lembar mitra dan menghitung ringkasan |
 | app/config.py | Memeriksa konfigurasi lingkungan, periode, daftar akses dan pemetaan |
 | app/google.py | OIDC, PKCE, verifikasi tanda tangan dan penyegaran token |
+| app/upload.py | Validasi file dan pembuatan dokumen baru melalui upload resumable Drive |
 | app/sync.py | Membaca versi workbook, izin, daftar berkas dan perubahan per sesi |
 | app/main.py | Server ASGI FastAPI, sesi, keamanan, rute dan aset statis |
 | web/ | Antarmuka, grafik SVG dan CSS, logika filter dan ekspor. Font Inter lokal dengan lisensi OFL |

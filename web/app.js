@@ -10,6 +10,7 @@ const logo='<div class="brand"><span class="brand-mark"><img src="ykda-logo.svg"
 let data,all=[],rows=[],now=jakarta(),page='home',f={},year='',chart='due',tab='tree',near='upcoming',cal=now.slice(0,7),selected=now;
 const tempYears={};
 const yearRange=()=>data.years?.[year]||tempYears[year];
+let uploading=false,openDocId=null;
 let pending=false,noticeTimer,syncTimer,lastSync=0,sourceTab='summary',sourceQuery='',sort='due',agenda='end';
 const btn=(action,body,cls='',label='')=>'<button type="button" class="'+cls+'" data-action="'+attr(action)+'"'+(label?' aria-label="'+attr(label)+'" title="'+attr(label)+'"':'')+'>'+body+'</button>';
 const ico=(action,id,label)=>btn(action,icon(id),'icon',label);
@@ -224,17 +225,74 @@ function analytics(){
 function syncControl(){
  return btn('sync',icon('sync',16)+(pending?'Memeriksa…':'Sinkronkan'),'border');
 }
+const uploadExtensions='.pdf,.docx,.xlsx,.pptx,.csv,.txt,.jpg,.jpeg,.png,.webp';
+function uploadCard(g,doc){
+ const max=data.upload?.maxBytes||0, enabled=data.mode==='drive'&&data.upload?.enabled&&doc?.canUpload;
+ const note=!data.upload?.enabled?'Aktif setelah admin mengaktifkan upload server.':!doc||doc.error?'Folder belum terpetakan atau akses belum tersedia.':'Akun ini tidak memiliki izin menambah berkas.';
+ return '<div class="upload-card"><div class="upload-heading">'+icon('upload',21)+'<div><strong>Upload dokumen</strong><p>Dokumen disimpan langsung ke folder Drive aktivitas ini.</p></div></div>'+
+ (enabled?'<form class="upload-form" data-upload-activity="'+attr(g.id)+'"><label class="upload-label">Pilih dokumen <input type="file" name="files" multiple required accept="'+uploadExtensions+'" aria-label="Pilih dokumen aktivitas '+attr(g.code)+'"></label><p class="upload-help">PDF, Word, Excel, PowerPoint, CSV, TXT, JPG, PNG, WEBP · maksimum '+Math.round(max/1048576)+' MiB per berkas · hingga 10 berkas sekali pilih.</p><button type="submit" class="primary">'+icon('upload',17)+'Upload ke Google Drive</button><progress class="upload-progress" max="100" value="0" hidden aria-label="Kemajuan pengiriman"></progress><div class="upload-status" role="status" aria-live="polite"></div></form>':
+ '<button type="button" class="border" disabled>'+icon('upload',16)+'Upload ke Google Drive</button><p class="upload-help">'+esc(note)+'</p>')+'</div>';
+}
 function docBody(g){
  const doc=data.documents?.[g.id];
- if(!doc) return '<p class="desc">Folder belum dipetakan untuk aktivitas ini.</p>';
- if(doc.error)return empty('Folder tidak dapat diperiksa. Verifikasi akses atau pemetaan.');
+ if(!doc)return uploadCard(g,doc)+'<p class="desc">Folder belum dipetakan untuk aktivitas ini.</p>';
+ if(doc.error)return uploadCard(g,doc)+empty('Folder tidak dapat diperiksa. Verifikasi akses atau pemetaan.');
  return '<div class="pad">'+link(doc.url,'Buka folder Google Drive')+'<p>'+(!doc.required.length?'Daftar persyaratan belum ditentukan.':doc.missing.length?'Belum ditemukan sesuai nama persis — '+esc(doc.missing.join(', ')):'Semua nama berkas yang disyaratkan ditemukan. Isi belum diverifikasi.')+'</p></div>'+
- (doc.files.length?table(['Nama','Terakhir diubah'],doc.files.map(x=>'<tr><td>'+link(x.url,x.name)+'</td><td>'+stamp(x.modifiedTime)+'</td></tr>').join('')):empty('Tidak ada berkas yang terlihat.'));
+ uploadCard(g,doc)+(doc.files.length?table(['Nama','Terakhir diubah'],doc.files.map(x=>'<tr><td>'+link(x.url,x.name)+'</td><td>'+stamp(x.modifiedTime)+'</td></tr>').join('')):empty('Tidak ada berkas yang terlihat.'));
+}
+function sendDocument(id,file,digest,onProgress){
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();
+  xhr.open('POST','/api/activities/'+encodeURIComponent(id)+'/documents');
+  xhr.timeout=200000;
+  xhr.responseType='json';
+  xhr.setRequestHeader('Content-Type','application/octet-stream');
+  xhr.setRequestHeader('X-Waves','1');
+  xhr.setRequestHeader('X-Waves-Filename',encodeURIComponent(file.name.normalize('NFC')));
+  xhr.setRequestHeader('X-Waves-Source',digest);
+  xhr.upload.onprogress=e=>{if(e.lengthComputable)onProgress(Math.round(100*e.loaded/e.total))};
+  xhr.onload=()=>xhr.status===201&&xhr.response?.file?resolve(xhr.response.file):reject(new Error(xhr.response?.detail||'Unggahan belum dikonfirmasi. Periksa Drive sebelum mengulang.'));
+  xhr.onerror=xhr.ontimeout=xhr.onabort=()=>reject(new Error('Koneksi terputus. Periksa Drive sebelum mengulang.'));
+  xhr.send(file);
+ });
+}
+async function uploadSelected(form){
+ if(uploading||pending){notify('Tunggu proses sebelumnya.');return}
+ const files=Array.from(form.elements.files.files),max=data.upload?.maxBytes||0,id=form.dataset.uploadActivity,digest=data.digest;
+ const status=form.querySelector('.upload-status'),bar=form.querySelector('.upload-progress'),submit=form.querySelector('button[type=submit]');
+ const describe=x=>{status.textContent=x};
+ if(!files.length||files.length>10){describe('Pilih 1 hingga 10 berkas.');return}
+ const allowed=uploadExtensions.split(',');
+ for(const file of files){
+  if(file.size<1||file.size>max||!allowed.includes('.'+file.name.split('.').pop().toLowerCase())){
+   describe('Tidak sesuai format atau ukuran: '+file.name);return;
+  }
+ }
+ uploading=true;submit.disabled=true;form.elements.files.disabled=true;bar.hidden=false;
+ const sent=[];let failure='';
+ try{
+  for(const [i,file] of files.entries()){
+   bar.value=0;
+   describe('Mengirim '+(i+1)+'/'+files.length+' · '+file.name);
+   try{
+    const result=await sendDocument(id,file,digest,pct=>{
+     bar.value=pct;
+     describe(pct===100?'Menunggu konfirmasi Google Drive · '+file.name:'Mengirim '+(i+1)+'/'+files.length+' · '+pct+'% · '+file.name);
+    });
+    sent.push(result.name);
+   }catch(err){failure=file.name+' · '+err.message;break}
+  }
+ }finally{
+  uploading=false;submit.disabled=false;form.elements.files.disabled=false;bar.hidden=true;
+ }
+ const message=(sent.length?sent.length+' dokumen berhasil disimpan. ':'')+(failure?failure:'Daftar folder sedang diperbarui.');
+ describe(message);notify(message);
+ if(sent.length){openDocId=id;page='folder';await load(false,true);notify(message)}
 }
 function documents(){
  return panel('Pustaka program','<div class="pad">'+data.links.map(l=>'<p>'+link(l.url,'Tautan sumber')+' · '+esc(l.sheet+'!'+l.cell)+'</p>').join('')+
  '<p>Keberadaan berkas tidak mengubah capaian. Daftar persyaratan dan izin Drive menentukan berkas yang bisa diperiksa.</p><p>'+esc(data.changes||'Belum ada riwayat perubahan dalam sesi ini.')+'</p></div>',syncControl())+
- panel('Folder aktivitas',unique(rows.map(t=>t.act)).map(g=>'<details><summary>'+esc(g.code+' · '+g.title)+' '+badge(data.documents?.[g.id]?.error?'Periksa akses':data.documents?.[g.id]?data.documents[g.id].files.length+' berkas':'Belum dipetakan')+'</summary>'+docBody(g)+'</details>').join('')||empty('Tidak ada hasil.'));
+ panel('Folder aktivitas',unique(rows.map(t=>t.act)).map(g=>'<details data-doc-activity="'+attr(g.id)+'"'+(String(g.id)===String(openDocId)?' open':'')+'><summary>'+esc(g.code+' · '+g.title)+' '+badge(data.documents?.[g.id]?.error?'Periksa akses':data.documents?.[g.id]?data.documents[g.id].files.length+' berkas':'Belum dipetakan')+'</summary>'+docBody(g)+'</details>').join('')||empty('Tidak ada hasil.'));
 }
 function rawDetails(raw={},keys,header=layout().headers.master){
  return '<dl>'+(keys||Object.keys(raw)).map(k=>detail(k+' · '+(header[k]||''),raw[k])).join('')+'</dl>';
@@ -373,6 +431,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('input', e=>{if(e.target.form?.id==='filterForm')e.target.form.elements.to.setCustomValidity('')});
 document.addEventListener('submit',e=>{
  e.preventDefault();
+ if(e.target.matches('.upload-form'))return uploadSelected(e.target);
  const values=Object.fromEntries(new FormData(e.target));
  if(e.target.id==='search')return toList({q:values.q.trim()});
  if(e.target.id==='yearForm'){
@@ -399,8 +458,8 @@ async function logout(){
  try{const res=await fetch('/auth/logout',{method:'POST',headers:{'X-Waves':'1'}});if(!res.ok)throw Error();location.replace('/')}
  catch{notify('Gagal keluar. Periksa koneksi dan ulangi.')}
 }
-async function load(manual=false){
- if(pending)return;
+async function load(manual=false,afterUpload=false){
+ if(pending||uploading)return;
  pending=true;
  try{
    if(manual)notify('Memeriksa perubahan…');
@@ -409,7 +468,7 @@ async function load(manual=false){
    if(res.status===403)return login('Akses berkas ditolak. Periksa izin Drive dan cakupan OAuth.');
    if(!res.ok)throw Error((await res.json()).detail||'Sinkronisasi tidak berhasil.');
    const next=await res.json();
-  const redraw=!data||manual||!!$('#stale')||data.digest!==next.digest||data.docDigest!==next.docDigest||now!==jakarta();
+  const redraw=!data||manual||afterUpload||!!$('#stale')||data.digest!==next.digest||data.docDigest!==next.docDigest||now!==jakarta();
   data=next;lastSync=Date.now();now=jakarta();pending=false;
   if(redraw){all=joinData(data);dialog.close();shell()}
   else if(page==='db'&&!dialog.open&&!document.activeElement.matches('input'))render();

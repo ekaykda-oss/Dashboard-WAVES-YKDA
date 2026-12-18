@@ -26,6 +26,12 @@ class Config:
     book: str = field(repr=False)
     scope: str
     path: Path
+    upload_enabled: bool
+    upload_max_bytes: int
+
+    @property
+    def scopes(self):
+        return self.scope.split()
 
     @property
     def secure(self):
@@ -69,7 +75,15 @@ class Config:
         client, secret, book = [e.get(k,"").strip() for k in
                                 ("GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","DRIVE_WORKBOOK_ID")]
         scope = e.get("DRIVE_SCOPE","drive.file")
-        check(scope in ("drive.file","drive.readonly"), "Scope tidak didukung.")
+        check(scope in ("drive.file","drive.readonly","drive.file+drive.readonly"), "Scope tidak didukung.")
+        upload_raw = e.get("DOCUMENT_UPLOAD_ENABLED", "false").lower()
+        check(upload_raw in ("true", "false"), "DOCUMENT_UPLOAD_ENABLED harus true atau false.")
+        upload = upload_raw == "true"
+        check(not upload or not local and "drive.file" in scope.split("+"),
+              "Upload memerlukan mode Drive dan scope drive.file.")
+        upload_mb = int(e.get("UPLOAD_MAX_MB", "20"))
+        check(1 <= upload_mb <= 50, "UPLOAD_MAX_MB harus 1–50.")
+        scopes = " ".join("https://www.googleapis.com/auth/" + x for x in scope.split("+"))
         path = Path(e.get("WAVES_XLSX","private/tracker.xlsx")).resolve()
         if not local:
             check(emails and all("@" in v and "*" not in v for v in emails) and
@@ -78,4 +92,4 @@ class Config:
         else:
             check(path.is_file() and path.suffix.lower()==".xlsx", "Atur WAVES_XLSX ke berkas lokal.")
         return cls(mode,origin,interval,years,folders,emails,client,secret,book,
-                   "https://www.googleapis.com/auth/"+scope,path)
+                   scopes,path,upload,upload_mb*1024**2)

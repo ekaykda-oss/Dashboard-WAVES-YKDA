@@ -13,9 +13,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .config import Config
-from .google import Denied, finish, random_id, start
+from .google import Denied, access, finish, random_id, start
 from .sync import Unavailable, synchronize
 from .workbook import Invalid
+from .upload import UploadInvalid, UploadUnknown, create_document, filename, verify_content
 
 WEB=Path(__file__).resolve().parents[1]/"web"
 
@@ -29,6 +30,7 @@ def create_app(config=None, transport=None):
     flow_cookie=sid+"-flow"
     cookie_options=dict(httponly=True,secure=cfg.secure,samesite="lax",path="/")
     throttle=asyncio.Semaphore(3)
+    upload_slots=asyncio.Semaphore(2)
 
     def purge():
         for store in (flows,sessions):
@@ -156,6 +158,76 @@ def create_app(config=None, transport=None):
             if not local and (sessions.get(key) is not session or session["expires"]<=time.time()):
                 raise HTTPException(401)
             return JSONResponse(result)
+
+
+    @app.post("/api/activities/{activity_id}/documents", status_code=201)
+    async def upload_document(activity_id:int, request:Request):
+        purge()
+        key=request.cookies.get(sid)
+        session=sessions.get(key)
+        if local or not cfg.upload_enabled:
+            raise HTTPException(403,"Upload belum diaktifkan pada server.")
+        if not session:
+            raise HTTPException(401,"Silakan masuk.")
+        if request.headers.get("content-type") != "application/octet-stream":
+            raise HTTPException(415,"Gunakan pengiriman berkas biner.")
+        spec=cfg.folders.get(str(activity_id))
+        if not spec:
+            raise HTTPException(404,"Folder aktivitas belum dipetakan.")
+        try:
+            name=filename(request.headers.get("x-waves-filename",""))
+            declared=request.headers.get("content-length")
+            if declared is not None and not (0 < int(declared) <= cfg.upload_max_bytes):
+                raise HTTPException(413,"Ukuran berkas melampaui batas atau kosong.")
+        except UploadInvalid as exc:
+            raise HTTPException(415,str(exc)) from None
+        except ValueError:
+            raise HTTPException(400,"Ukuran berkas tidak valid.") from None
+        if upload_slots.locked():
+            raise HTTPException(429,"Unggahan sedang penuh. Coba lagi nanti.")
+        async with upload_slots, session["lock"]:
+            if sessions.get(key) is not session or session["expires"]<=time.time():
+                raise HTTPException(401,"Silakan masuk kembali.")
+            try:
+                async with asyncio.timeout(180):
+                    # Re-read workbook/folder metadata before accepting data.
+                    async with throttle:
+                        current=await synchronize(app.state.http,cfg,session)
+                    if request.headers.get("x-waves-source") != current["digest"]:
+                        raise HTTPException(409,"Versi sumber berubah. Sinkronkan sebelum mengunggah.")
+                    doc=current["documents"].get(str(activity_id))
+                    if not doc or doc.get("error") or not doc.get("canUpload"):
+                        raise HTTPException(403,"Akun tidak memiliki izin upload pada folder aktivitas ini.")
+                    if any(item["name"] == name for item in doc["files"]):
+                        raise HTTPException(409,"Nama berkas sudah terlihat dalam folder. Ubah nama sebelum upload.")
+                    payload=bytearray()
+                    async for chunk in request.stream():
+                        if len(payload)+len(chunk)>cfg.upload_max_bytes:
+                            raise HTTPException(413,"Ukuran berkas melampaui batas.")
+                        payload.extend(chunk)
+                    if not payload:
+                        raise HTTPException(400,"Berkas kosong.")
+                    content=bytes(payload)
+                    mime=verify_content(name,content)
+                    if sessions.get(key) is not session or session["expires"]<=time.time():
+                        raise HTTPException(401,"Silakan masuk kembali.")
+                    auth={"Authorization":"Bearer "+await access(app.state.http,cfg,session)}
+                    # Invalidate the session cache even if the final response is uncertain.
+                    session["last"]=0
+                    created=await create_document(app.state.http,auth,spec["id"],name,mime,content)
+                    return JSONResponse({"file":created,"message":"Dokumen berhasil disimpan di Google Drive."},status_code=201)
+            except UploadInvalid as exc:
+                raise HTTPException(415,str(exc)) from None
+            except Denied:
+                sessions.pop(key,None)
+                raise HTTPException(401,"Akses Google berakhir. Masuk kembali.") from None
+            except Unavailable:
+                raise HTTPException(403,"Google Drive menolak izin. Periksa akses folder.") from None
+            except Invalid as exc:
+                raise HTTPException(422,str(exc)) from None
+            except (UploadUnknown,httpx.HTTPError,TimeoutError,OSError,KeyError,ValueError):
+                session["last"]=0
+                raise HTTPException(503,"Hasil unggahan belum dapat dikonfirmasi. Periksa Google Drive sebelum mengulang.") from None
 
     app.mount("/",StaticFiles(directory=WEB,html=True),name="web")
     return app

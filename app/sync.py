@@ -32,7 +32,7 @@ def ok(response):
 async def info(http, auth, key):
     resp = await http.get(DRIVE+"/"+key, headers=auth,
                           params=dict(supportsAllDrives="true",
-                                      fields="id,name,version,modifiedTime,mimeType,trashed,driveId,capabilities(canDownload)"))
+                                      fields="id,name,version,modifiedTime,mimeType,trashed,driveId,capabilities(canDownload,canAddChildren)"))
     ok(resp)
     meta = resp.json()
     if meta.get("trashed"):
@@ -57,7 +57,7 @@ async def download(http, auth, cfg, meta):
     return bytes(chunks)
 
 
-async def list_folder(http, auth, spec):
+async def list_folder(http, auth, spec, upload_enabled=False):
     key=spec["id"]
     meta=await info(http,auth,key)
     if meta["mimeType"]!=FOLDER:
@@ -86,7 +86,8 @@ async def list_folder(http, auth, spec):
     names={x["name"] for x in files}
     return dict(files=sorted(files,key=lambda x:(x["name"],x["id"])),required=required,
                 missing=[x for x in required if x not in names],
-                url="https://drive.google.com/drive/folders/"+key)
+                url="https://drive.google.com/drive/folders/"+key,
+                canUpload=upload_enabled and meta.get("capabilities",{}).get("canAddChildren") is True)
 
 
 async def documents(http,auth,cfg,book):
@@ -98,7 +99,7 @@ async def documents(http,auth,cfg,book):
             return row,{"error":True}
         async with semaphore:
             try:
-                return row,await list_folder(http,auth,spec)
+                return row,await list_folder(http,auth,spec,cfg.upload_enabled)
             except (Unavailable,httpx.HTTPError):
                 return row,{"error":True}
 
@@ -162,6 +163,6 @@ async def synchronize(http, cfg, session):
     result={**book, "filename":filename, "mode":cfg.mode,"email":session.get("email"),
             "synced":datetime.now(timezone.utc).isoformat(),"years":cfg.years,
             "interval":cfg.interval,"documents":docs,"docDigest":digest,"partial":partial,
-            "changes":changes}
+            "changes":changes,"upload":{"enabled":cfg.upload_enabled,"maxBytes":cfg.upload_max_bytes}}
     session.update(revision=revision,result=result,last=time.monotonic())
     return result

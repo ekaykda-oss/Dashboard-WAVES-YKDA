@@ -16,8 +16,9 @@ GitHub menyimpan kode dan menjalankan CI. Server FastAPI menangani token, pembac
 
 | DRIVE_SCOPE | Pemakaian dan batas |
 | --- | --- |
-| drive.file | Bawaan. Memerlukan persetujuan per berkas yang dibuka dengan aplikasi. Mode ini juga meminta drive.install untuk integrasi menu Google Drive. Scope per berkas memungkinkan perubahan menurut otorisasi Google, tetapi kode hanya melakukan GET ke Drive. |
+| drive.file | Bawaan. Memerlukan persetujuan per berkas yang dibuka dengan aplikasi. Mode ini juga meminta drive.install untuk integrasi menu Google Drive. Scope per berkas memungkinkan baca dan pembuatan berkas sesuai otorisasi Google. Upload hanya aktif jika admin mengaktifkan fitur dan folder mengizinkan penambahan berkas. |
 | drive.readonly | Opsi untuk penemuan berkala semua dokumen yang terlihat di folder terpetakan. Google memberi cakupan baca seluruh Drive pengguna. Kode aplikasi membatasi permintaan ke ID yang dikonfigurasi. Scope ini restricted dan dapat memerlukan verifikasi serta asesmen tambahan. Gunakan hanya bila telah disetujui. |
+| drive.file+drive.readonly | Opsi eksplisit bila organisasi menyetujui penemuan dokumen dengan cakupan baca luas sekaligus upload per berkas. Meminta kedua scope, tanpa meminta scope drive penuh. |
 
 Untuk **drive.file**, aktifkan Drive UI integration di konfigurasi Drive API, isi Open URL dengan `https://monitor.example.org/drive/open`, atur ikon, tipe XLSX dan jenis dokumen yang dibutuhkan, simpan konfigurasi, lalu lakukan login awal untuk memberi izin aplikasi. Pengguna membuka tracker melalui menu **Open with** aplikasi di Google Drive agar berkas diberikan kepada aplikasi. Login ulang jika sesi pertama berakhir sebelum pemberian akses. Endpoint mengembalikan pengguna ke halaman utama. Parameter state dari menu Drive tidak dapat mengubah ID sumber pada server.
 
@@ -35,7 +36,9 @@ Salin `.env.example` menjadi `.env` lokal saat pengujian. Di server, gunakan sec
 | GOOGLE_CLIENT_SECRET | Rahasia OAuth yang disimpan server |
 | ALLOWED_EMAILS | Daftar alamat lengkap dipisahkan koma. Tidak menerima wildcard |
 | DRIVE_WORKBOOK_ID | ID sumber XLSX atau Sheets yang telah diuji |
-| DRIVE_SCOPE | drive.file atau drive.readonly |
+| DRIVE_SCOPE | drive.file, drive.readonly, atau drive.file+drive.readonly |
+| DOCUMENT_UPLOAD_ENABLED | false (bawaan), true setelah akun dan izin folder diuji |
+| UPLOAD_MAX_MB | 1–50 MiB, bawaan 20 MiB per berkas |
 | SYNC_SECONDS | 60 sampai 3600. Bawaan 300 |
 | PROGRAM_YEARS | Objek JSON, misalnya kunci "1" dengan nilai dua string tanggal ISO YYYY-MM-DD. Gunakan {} sampai ada tanggal resmi. Rentang tidak boleh tumpang tindih |
 | DRIVE_FOLDERS | Objek JSON dari nomor baris Dashboard ke ID folder, judul persis dan nama dokumen wajib. Gunakan {} bila belum tersedia |
@@ -113,7 +116,18 @@ Endpoint kesehatan hanya menunjukkan server aktif. Uji akses nyata terpisah. Mat
 - Perubahan ditunjukkan relatif terhadap pemeriksaan sebelumnya dalam sesi. Catatan tidak disimpan menjadi log historis. Jam sinkronisasi menunjukkan pemeriksaan workbook yang sukses. Folder yang gagal ditandai terpisah. Kegagalan sementara menampilkan peringatan data lama. Pencabutan izin saat pemeriksaan workbook memutus sesi.
 - Restart menghapus sesi dan cache. Sebelum memperbanyak worker atau replika, pindahkan sesi, kunci sinkronisasi dan state OAuth ke penyimpanan bersama dengan enkripsi dan TTL. Jangan menggunakan beberapa replika independen.
 
-## 7. Pengujian dan pemulihan
+## 7. Upload dokumen per aktivitas
+
+1. Gunakan folder aktivitas yang dipetakan oleh admin, sesuai judul aktivitas saat ini. Tetapkan akun anggota dalam ALLOWED_EMAILS. Beri akun tersebut izin menambah file pada folder tujuan melalui Drive (misalnya Editor di My Drive atau Contributor pada Shared Drive sesuai kebijakan organisasi). Jangan mengubah folder menjadi publik.
+2. Pilih DRIVE_SCOPE=drive.file untuk akses per file; jika aplikasi juga perlu visibilitas dokumen yang luas dan organisasi telah menyetujui scope restricted, gunakan drive.file+drive.readonly. Akun harus mengotorisasi berkas/folder untuk aplikasi; izin folder Drive saja belum menjamin akses aplikasi melalui drive.file. Google dapat membutuhkan konfigurasi integrasi Drive/Picker atau persetujuan per file/folder. Uji dengan folder staging dan akun tim nyata. Jika Drive mengembalikan 403, periksa izin dan grant, jangan memperluas scope ke drive penuh sebagai jalan pintas.
+3. Setelah scope dan pemetaan diverifikasi, set DOCUMENT_UPLOAD_ENABLED=true dan UPLOAD_MAX_MB sesuai kebutuhan, kemudian mulai ulang backend dan masuk kembali untuk menyelesaikan persetujuan OAuth.
+4. Buka menu Dokumen, buka folder aktivitas, pilih paling banyak sepuluh berkas, lalu klik Upload ke Google Drive. Berkas diunggah satu per satu. Status berhasil hanya muncul setelah API Google mengonfirmasi ID, parent, nama, tipe dan ukuran berkas. Daftar folder diperiksa ulang setelah upload. Pengiriman awal dapat menampilkan progres; ketika mencapai 100% klien masih menunggu konfirmasi Drive.
+
+Batas format saat ini: PDF, DOCX, XLSX, PPTX tanpa makro, CSV/TXT UTF-8, JPG/JPEG, PNG dan WEBP. Server memeriksa ukuran, ekstensi, signature dasar dan struktur paket Office. Ini **bukan pemindaian malware atau verifikasi isi**; gunakan hanya file tepercaya dan pemindaian keamanan organisasi. Server menahan paling banyak dua permintaan upload bersamaan, dalam RAM yang dibatasi oleh ukuran konfigurasi. Pastikan batas ukuran dan timeout gateway sesuai (maksimal 180 detik pemrosesan oleh server). Google menerima media melalui sesi resumable, tetapi browser tidak melanjutkan otomatis jika koneksi terputus. Periksa folder sebelum mengulang jika hasil tidak dapat dikonfirmasi.
+
+Tidak ada operasi mengganti, menghapus atau mengubah izin file. Nama yang sama dan terlihat ditolak; file bersamaan dari aplikasi lain tetap dapat menimbulkan duplikasi karena Drive memperbolehkan nama sama. Izin file mengikuti folder tujuan dan kebijakan Google. Aplikasi tidak mengubah progres atau workbook dari unggahan. Sesi upload ditolak jika versi workbook berubah; sinkronkan lagi sebelum mencoba.
+
+## 8. Pengujian dan pemulihan
 
 Gunakan salinan staging. Pastikan akun di luar daftar ditolak. Uji akun terdaftar tanpa izin workbook, akun yang hanya boleh membaca sebagian folder dan akun dengan akses lengkap. Ubah satu AB kosong menjadi 0%, 50% lalu 100% dan cocokkan Dashboard dengan Excel setelah tiap pemeriksaan. Tambah, ganti nama dan hapus berkas pada folder uji. Konfirmasi bahwa jumlah dokumen berubah dan progres tetap sama. Cabut akses folder dan workbook secara bergantian. Uji penyegaran sesi sesudah satu jam, logout, link langsung, perilaku setelah restart, dan tampilan Safari serta peramban seluler.
 
@@ -125,5 +139,6 @@ Untuk pembaruan, tarik commit yang ditinjau, bangun image berlabel SHA baru, jal
 - [OAuth untuk server web](https://developers.google.com/identity/protocols/oauth2/web-server)
 - [Cakupan Drive API](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
 - [Menu Open with](https://developers.google.com/workspace/drive/api/guides/integrate-open)
+- [Unggah data file](https://developers.google.com/workspace/drive/api/guides/manage-uploads)
 - [Unduh dan ekspor berkas](https://developers.google.com/workspace/drive/api/guides/manage-downloads)
 - [Shared Drives](https://developers.google.com/workspace/drive/api/guides/enable-shareddrives)
