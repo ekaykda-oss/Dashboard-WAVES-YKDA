@@ -14,3 +14,5 @@
 
 !web/*.svg
 !web/program.js
+
+!web/year2-plan.js

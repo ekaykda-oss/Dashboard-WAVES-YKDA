@@ -55,12 +55,16 @@ function annualDocuments(){
  const years=year?[year]:['1','2','3','4'];
  return years.map(y=>{
   const info=data.programDocuments?.[y]||{entries:[],choices:[]};
-  const row=e=>'<div class="program-folder"><span class="folder-symbol">'+icon('folder',23)+'</span><div><strong>'+esc(e.name)+'</strong>'+(e.code?'<small>'+esc(e.code)+'</small>':'')+(e.note?'<small>'+esc(e.note)+'</small>':'')+'</div><div class="actions wrap">'+
+  const row=e=>{const metadata=yearTwoActivity(y,e),title=metadata?.activityTitle||e.name,note=e.note||metadata?.note;
+   const sameTitle=title.replace(/^Activity /,'').replace(/^(\d+\.\d+\.\d+)\. /,'$1 ').replace(/\.$/,'')===e.name;
+   return '<div class="program-folder"><span class="folder-symbol">'+icon('folder',23)+'</span><div><strong>'+esc(title)+'</strong>'+(metadata&&!sameTitle&&title!==e.name?'<small>Nama folder: '+esc(e.name)+'</small>':'')+(e.code?'<small>'+esc(e.code)+'</small>':'')+(note?'<small>'+esc(note)+'</small>':'')+'</div><div class="actions wrap">'+
    (e.state==='ready'&&e.folder?btn('programOpen:'+y+':'+e.key,'Buka dan upload','border')+link(e.folder.url,'Google Drive'):
     e.state==='missing'&&info.canCreate?btn('programCreate:'+y+':'+e.key,'Buat folder','primary'):
-    e.state==='demo'?btn('programDemo:'+y+':'+e.key,'Lihat folder','border'):badge(e.state==='duplicate'?'Nama duplikat':e.state==='demo'?'Pratinjau':'Belum terhubung','s0'))+'</div></div>';
+    e.state==='demo'?btn('programDemo:'+y+':'+e.key,'Lihat folder','border'):badge(e.state==='duplicate'?'Nama duplikat':e.state==='demo'?'Pratinjau':'Belum terhubung','s0'))+'</div></div>';};
   const list=info.entries||[],grouped=[...new Set(list.map(e=>e.outcome||'Lainnya'))];
-  const blocks=grouped.map(o=>'<div class="program-category"><h3>'+esc(o==='Lainnya'?o:'Outcome '+o)+'</h3>'+list.filter(e=>(e.outcome||'Lainnya')===o).map(row).join('')+'</div>').join('');
+  const blocks=grouped.map(o=>{const items=list.filter(e=>(e.outcome||'Lainnya')===o),objective=yearTwoObjective(y,o);
+   return '<div class="program-category"><h3>'+esc(o==='Lainnya'?o:'Outcome '+o)+' <small>· '+items.length+' folder</small></h3>'+
+    (objective?'<div class="program-objective"><b>Specific Objective '+esc(o)+'</b><p>'+esc(objective)+'</p></div>':'')+items.map(row).join('')+'</div>'}).join('');
   const choice=info.choices?.length?'<details><summary>Tambah folder aktivitas</summary>'+info.choices.map(row).join('')+'</details>':'';
   return panel('Tahun '+y+' · Dokumen', '<div class="pad">'+(info.rootUrl?link(info.rootUrl,'Buka folder induk di Google Drive'):'<p>'+ (data.mode==='demo'?'Simulasi. Tidak terhubung ke Google Drive.':'Folder induk belum tersedia atau akses belum dikonfirmasi.')+'</p>')+(info.error?'<p>Drive tidak dapat diperiksa; tidak ada perubahan dilakukan.</p>':'')+'</div>'+ (blocks||empty('Belum ada folder aktivitas.'))+choice, badge(list.length+' folder / rencana','s2'),'year-docs');
  }).join('');
@@ -76,7 +80,7 @@ async function openProgramFolder(y,key){
   const entry=data.programDocuments[y].entries.find(e=>e.key===key);
   const sub=doc.folders?.length?'<h3>Subfolder</h3>'+doc.folders.map(x=>'<p>'+link(x.url,x.name)+'</p>').join(''):'';
   const files=doc.files?.length?table(['Berkas','Terakhir diubah'],doc.files.map(x=>'<tr><td>'+link(x.url,x.name)+'</td><td>'+stamp(x.modifiedTime)+'</td></tr>').join('')):empty('Belum ada berkas.');
-  openDrawer(entry?.name||'Folder aktivitas','<p>'+link(doc.url,'Buka folder / kelola subfolder di Google Drive')+'</p>'+sub+files+
+  openDrawer(entry?.name||'Folder aktivitas',(entry&&yearTwoActivity(y,entry)?'<h3>Aktivitas</h3><p>'+esc(yearTwoActivity(y,entry).activityTitle)+'</p>':'')+'<p>'+link(doc.url,'Buka folder / kelola subfolder di Google Drive')+'</p>'+sub+files+
   uploadCard({id:y+':'+key,code:entry?.code||key},doc,true));
  }catch(e){notify(e.message)}
 }

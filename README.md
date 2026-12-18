@@ -88,3 +88,7 @@ Fitur baru membaca workbook privat dengan tiga lembar: `Logframe (EU format)`, `
 `PROGRAM_PLAN_JSON` menunjuk JSON privat dengan struktur `{"roots":{"1":"FOLDER_ID","2":"","3":"","4":""},"years":{"1":[{"key":"A1.1.1","code":"A1.1.1","name":"Nama folder tepat","outcome":"1"}],"2":[],"3":[],"4":[]}}`. Root harus berbeda untuk setiap tahun. Folder yang sudah ada dicocokkan menurut nama persis, termasuk yang tidak ada dalam daftar rencana. Folder dengan nama ganda ditandai tanpa menebak identitas. Folder yang belum ada dibuat atas tindakan pengguna yang berizin; tahun 3–4 kosong sampai pengguna memilih kegiatan resmi. Klik folder untuk melihat subfolder dan berkas, serta unggah dokumen baru (bukan menimpa). Subfolder dapat dikelola melalui tautan Drive. Data dan ID folder tidak boleh masuk Git. Root yang belum dipetakan atau folder yang belum memiliki izin tidak dapat ditulis. Mode Pages hanya demonstrasi anonim, tidak menjalankan OAuth atau transfer file.
 
 Uji lokal dengan `python scripts/local.py /path/Tracker.xlsx --logframe /path/Logframe.xlsx --plan /path/program-plan.json`; mode lokal tidak menulis Drive.
+
+### Tahun 2 – uraian aktivitas
+
+Tiga Specific Objectives dan 13 uraian aktivitas pada `web/year2-plan.js` mengikuti arahan pengguna. Nama folder penyimpanan tetap mengikuti konfigurasi privat, dengan uraian lengkap ditampilkan pada dashboard untuk aktivitas yang cocok berdasarkan tahun, kode, outcome, dan kunci. FSTP tetap dikelompokkan pada Outcome 3 di dokumen Tahun 2 sambil mempertahankan kode logframe A2.2.6.
