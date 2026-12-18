@@ -6,7 +6,7 @@ const tags={home:'Ringkasan',list:'Aktivitas',calendar:'Kalender',gantt:'Gantt c
 const titles={...tags,home:'Ringkasan program',list:'Aktivitas & tugas',chart:'Analisis capaian',folder:'Dokumen pendukung'};
 const deadlineLabels={upcoming:'Tenggat mendatang',past:'Tenggat terlewat',late:'Terlambat',review:'Perlu konfirmasi',planned:'Bertenggat',missing:'Tanpa tenggat',open:'Belum selesai / belum diisi'};
 const fields={q:'Cari',outcome:'Outcome',output:'Output',group:'Aktivitas',partner:'Mitra',pic:'PIC tugas',phase:'Tahap',status:'Status',deadline:'Tenggat',from:'Dari',to:'Sampai',month:'Bulan'};
-const logo='<div class="brand"><img src="wave.svg" alt="" width="42" height="38">WAVES</div>';
+const logo='<div class="brand"><span class="brand-mark"><img src="ykda-logo.svg" alt="Logo YKDA" width="52" height="58"></span><span class="brand-text"><strong>WAVES</strong><small>Monitoring</small></span></div>';
 let data,all=[],rows=[],now=jakarta(),page='home',f={},year='',chart='due',tab='tree',near='upcoming',cal=now.slice(0,7),selected=now;
 const tempYears={};
 const yearRange=()=>data.years?.[year]||tempYears[year];
@@ -48,7 +48,7 @@ function sidebar(){
 }
 function shell(){
  const today=new Date(now+'T00:00:00Z').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
- root.innerHTML=sidebar()+'<div class="workspace"><header>'+ico('menu','menu','Buka atau tutup navigasi')+
+ root.innerHTML=sidebar()+'<div class="workspace"><header>'+ico('menu','menu','Buka atau tutup navigasi')+'<span class="header-brand"><img src="ykda-mark.svg" alt="Logo YKDA" width="28" height="28"></span>'+
  '<form id="search" role="search">'+icon('search')+'<input autocomplete="off" aria-label="Cari tugas atau aktivitas" name="q" placeholder="Cari aktivitas, kode, atau PIC..." value="'+attr(f.q)+'"><kbd>/</kbd></form>'+
  '<div class="tools"><span class="today">'+icon('calendar',18)+today+'</span>'+btn('alerts',icon('bell',21)+(all.some(t=>checkDue(t,now)||overdue(t,now))?'<b></b>':''),'icon bell','Perlu perhatian')+
  '<div class="vline"></div>'+btn('account','<span class="avatar">'+(data.email?esc(data.email.slice(0,2).toUpperCase()):'W')+'</span><span class="acc"><strong>'+esc('Mode demo')+'</strong><small>'+esc(account())+'</small></span>'+icon('down',16),'account','Akun dan sumber data')+'</div></header><main id="main"></main></div>';
@@ -119,7 +119,7 @@ function donut(){
   return n?'<circle data-action="partner:'+i+'" class="stroke'+i+'" cx="76" cy="76" r="63" pathLength="100" stroke-dasharray="'+(amount>1?amount-0.7:amount*0.8)+' 100" stroke-dashoffset="'+(-start)+'"><title>'+esc(label)+' · '+n+'</title></circle>':'';
  }).join('');
  const legend=pieces.map(({label,n},i)=>btn('partner:'+i,'<i class="sw c'+i+'"></i><span>'+esc(label)+'</span><b>'+n+'</b>','legend')).join('');
- return panel('Tugas per mitra','<div class="donutbody"><div class="donut"><svg viewBox="0 0 152 152"><circle cx="76" cy="76" r="63" stroke="#edf1f7"/>'+paths+'</svg><div><strong>'+rows.length+'</strong><small>Tugas</small></div></div><div class="donutleg">'+legend+'</div></div>',ico('partners','info','Cara menghitung mitra'),'share');
+ return panel('Tugas per mitra','<div class="donutbody"><div class="donut"><svg viewBox="0 0 152 152"><circle cx="76" cy="76" r="63" stroke="#E4E8E7"/>'+paths+'</svg><div><strong>'+rows.length+'</strong><small>Tugas</small></div></div><div class="donutleg">'+legend+'</div></div>',ico('partners','info','Cara menghitung mitra'),'share');
 }
 function table(headers,body,cls=''){
  return '<div class="tablewrap"><table class="'+cls+'"><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
