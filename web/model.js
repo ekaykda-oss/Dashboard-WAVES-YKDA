@@ -2,7 +2,7 @@
 const STATUS=['Belum diisi','Belum dimulai','Berjalan','Selesai'];
 const months=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const monthNames='Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split(' ');
-const sym=['#3569f5','#12b6a7','#9770ef','#f5aa38','#db6390','#58a7df'];
+const sym=['#056676','#A91F58','#6AA7B2','#85254E','#C45687','#A89FA3'];
 const number=(n,dp=1)=>n.toLocaleString('id-ID',{maximumFractionDigits:dp});
 const percent=x=>x==null?'—':number(100*x,2)+'%';
 const unique=a=>[...new Set(a)];
