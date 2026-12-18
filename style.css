@@ -239,3 +239,19 @@ aside button.active .tail{color:#fff}
 .day.todayCell b,.orange,.red{color:#85254E}
 @media(max-width:940px){.header-brand{display:grid;place-items:center;flex:none;width:34px;height:34px;background:#fff;border-radius:6px}.header-brand img{width:28px;height:28px;object-fit:contain}}
 @media(max-width:500px){.header-brand{width:27px;height:31px}.header-brand img{width:24px;height:24px}}
+
+/* Drive upload card shared by activity folders and drill-down details. */
+.upload-card{margin:4px var(--p) 18px;padding:18px;border:1px solid #CDDEDD;border-radius:12px;background:#F7FAF9;display:grid;gap:11px;min-width:0}
+.upload-heading{display:flex;align-items:center;gap:12px;color:var(--brand-teal)}
+.upload-heading>svg{width:40px;height:40px;padding:9px;background:#E0F1F2;border-radius:10px}
+.upload-heading p,.upload-help{font-size:.8rem;line-height:1.5;color:#55565E;margin:3px 0 0}
+.upload-card button{justify-self:start;max-width:100%;white-space:normal;text-align:left}
+.upload-card button:disabled{opacity:.65;cursor:not-allowed;color:#55565E;transform:none}
+.upload-form{display:grid;gap:9px;min-width:0}
+.upload-label{display:grid;gap:6px;font-size:.84rem;font-weight:600;min-width:0}
+.upload-label input{padding:9px;min-height:44px;width:100%;max-width:100%;font-size:.85rem}
+.upload-label input::file-selector-button{border:0;border-radius:6px;padding:8px 11px;margin-right:8px;background:#E0F1F2;color:#056676;font:inherit;font-weight:600;cursor:pointer}
+.upload-status{font-size:.85rem;line-height:1.5;overflow-wrap:anywhere;color:#194A53}
+.upload-progress[hidden]{display:none}
+.dialogbody .upload-card{margin:13px 0 20px;padding:13px}
+@media(max-width:500px){.upload-card{padding:13px}.upload-card button{width:100%}}

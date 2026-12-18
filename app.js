@@ -225,16 +225,15 @@ function syncControl(){
  return badge('Mode pratinjau','s2');
 }
 function docBody(g){
- const doc=data.documents?.[g.id];
- if(!doc) return '<p class="desc">Tidak ada berkas yang disertakan dalam pratinjau publik.</p>';
- if(doc.error)return empty('Folder tidak dapat diperiksa. Verifikasi akses atau pemetaan.');
- return '<div class="pad">'+link(doc.url,'Buka folder Google Drive')+'<p>'+(!doc.required.length?'Daftar persyaratan belum ditentukan.':doc.missing.length?'Belum ditemukan sesuai nama persis — '+esc(doc.missing.join(', ')):'Semua nama berkas yang disyaratkan ditemukan. Isi belum diverifikasi.')+'</p></div>'+
- (doc.files.length?table(['Nama','Terakhir diubah'],doc.files.map(x=>'<tr><td>'+link(x.url,x.name)+'</td><td>'+stamp(x.modifiedTime)+'</td></tr>').join('')):empty('Tidak ada berkas yang terlihat.'));
+ return '<div class="upload-card"><div class="upload-heading">'+icon('upload',21)+'<div><strong>Upload dokumen</strong><p>Folder tujuan: '+esc(g.code+' · '+g.title)+'</p></div></div>'+
+ '<p class="upload-help">Pilih PDF, Word, Excel, PowerPoint, CSV, TXT atau foto. Pada dashboard terautentikasi, berkas akan masuk langsung ke folder Google Drive yang dipetakan.</p>'+
+ '<button class="border" type="button" disabled>'+icon('upload',17)+'Upload ke Google Drive</button><p class="upload-help">Belum aktif di GitHub Pages publik. Tidak ada berkas yang dipilih atau dikirim di mode demo.</p></div>'+
+ empty('Tidak ada dokumen asli di pratinjau publik.');
 }
 function documents(){
  return panel('Pustaka program','<div class="pad">'+data.links.map(l=>'<p>'+link(l.url,'Tautan sumber')+' · '+esc(l.sheet+'!'+l.cell)+'</p>').join('')+
  '<p>Keberadaan berkas tidak mengubah capaian. Daftar persyaratan dan izin Drive menentukan berkas yang bisa diperiksa.</p><p>'+esc(data.changes||'Belum ada riwayat perubahan dalam sesi ini.')+'</p></div>',syncControl())+
- panel('Folder aktivitas',unique(rows.map(t=>t.act)).map(g=>'<details><summary>'+esc(g.code+' · '+g.title)+' '+badge(data.documents?.[g.id]?.error?'Periksa akses':data.documents?.[g.id]?data.documents[g.id].files.length+' berkas':'Belum dipetakan')+'</summary>'+docBody(g)+'</details>').join('')||empty('Tidak ada hasil.'));
+ panel('Folder aktivitas',unique(rows.map(t=>t.act)).map((g,i)=>'<details'+(i===0?' open':'')+'><summary>'+esc(g.code+' · '+g.title)+' '+badge('Upload · demo','s2')+'</summary>'+docBody(g)+'</details>').join('')||empty('Tidak ada hasil.'));
 }
 function rawDetails(raw={},keys,header=layout().headers.master){
  return '<dl>'+(keys||Object.keys(raw)).map(k=>detail(k+' · '+(header[k]||''),raw[k])).join('')+'</dl>';
