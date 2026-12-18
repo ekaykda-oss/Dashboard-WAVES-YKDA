@@ -255,3 +255,40 @@ aside button.active .tail{color:#fff}
 .upload-progress[hidden]{display:none}
 .dialogbody .upload-card{margin:13px 0 20px;padding:13px}
 @media(max-width:500px){.upload-card{padding:13px}.upload-card button{width:100%}}
+
+/* Annual monitoring and EU logframe */
+.year-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:16px 20px 10px}
+.year-card{border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0;display:flex;flex-direction:column;gap:10px;background:#fff}
+.year-head{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.year-head h3{margin:0;font-size:1.08rem;color:var(--nav)}
+.year-head .badge{font-size:.66rem}
+.year-kicker{color:var(--muted);font-size:.78rem}
+.year-value{font-size:1.8rem;color:var(--blue);letter-spacing:-1px}
+.year-lines{display:grid;gap:8px;padding:11px 0;border-top:1px solid var(--line);margin-top:4px;font-size:.78rem}
+.year-lines span{display:flex;justify-content:space-between;gap:6px;align-items:center}
+.year-lines b{white-space:nowrap;color:var(--nav)}
+.year-card .actions{margin-top:auto;gap:7px}
+.year-card .actions button{font-size:.76rem;padding:8px 10px}
+.lf-level{border:1px solid var(--line);border-radius:10px;margin:12px 16px;overflow:hidden}
+.lf-level>summary{display:flex;align-items:flex-start;gap:12px;justify-content:flex-start;white-space:normal;padding:14px 15px;font-size:.88rem;line-height:1.5;background:#f3f7f7}
+.lf-label{flex-shrink:0;color:var(--blue);font-weight:700}
+.lf-content{padding:8px;min-width:0}
+.lf-content .lf-level{margin:12px 0}
+.logframe-table{min-width:1050px}
+.logframe-table td{white-space:normal;vertical-align:top;overflow-wrap:anywhere;line-height:1.5}
+.indicator-title{min-width:230px;max-width:320px}
+.indicator-year{min-width:130px}
+.indicator-source{min-width:220px}
+.indicator-year span,.indicator-year small,.indicator-source small{display:block;margin-bottom:5px}
+.indicator-year .badge{white-space:normal}
+.lf-activities h3{margin:12px 8px}
+.lf-activity{display:grid;grid-template-columns:80px 1fr 140px;align-items:start;gap:14px;padding:14px 10px;border-top:1px solid var(--line);font-size:.85rem}
+.lf-activity small,.program-folder small{display:block;margin-top:5px;white-space:normal}
+.lf-progress{text-align:right}
+.program-category h3{font-size:.9rem;color:var(--blue);margin:10px 0}
+.program-category{padding:0 20px 12px}
+.program-folder{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:12px;align-items:center;border-top:1px solid var(--line);padding:14px 0;overflow-wrap:anywhere}
+.folder-symbol{display:grid;place-items:center;width:40px;height:40px;border-radius:9px;background:#E8F2F2;color:var(--blue)}
+.year-docs>details{padding:12px 20px}
+@media(max-width:1250px){.year-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.year-grid{grid-template-columns:1fr;padding:12px}.program-folder{grid-template-columns:35px minmax(0,1fr)}.program-folder>.actions{grid-column:2}.lf-activity{grid-template-columns:62px 1fr}.lf-progress{grid-column:2;text-align:left}.lf-level{margin:8px}.lf-level>summary{flex-direction:column;gap:3px}}

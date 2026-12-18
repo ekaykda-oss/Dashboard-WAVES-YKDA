@@ -44,7 +44,16 @@ function createDemoData(today) {
   const roles={code:'code',title:'title',kind:'kind',start:'start',end:'end',pic:'pic',note:'note',reference:'reference'};
   const y=Number(today.slice(0,4));
   const years=Object.fromEntries([1,2,3,4].map((n)=>[n,[`${y+n-2}-01-01`,`${y+n-2}-12-31`]]));
-  return {mode:'demo',filename:'Data contoh yang dibuat di browser',digest:'Tidak berlaku (simulasi)',synced:null,interval:0,
+  const levels=[{id:'impact',label:'Impact',title:'Contoh tujuan keseluruhan program',indicators:['IMP-1'],assumptions:''},
+    ...[1,2,3].flatMap(o=>[{id:String(o),label:'Outcome '+o,title:outcomes[o-1],indicators:['OC'+o],assumptions:''},
+      ...[1,2].map(n=>({id:o+'.'+n,label:'Output '+o+'.'+n,title:'Contoh hasil '+o+'.'+n,indicators:['OP'+o+'.'+n],assumptions:''}))])];
+  const indicators=levels.flatMap(l=>l.indicators.map(code=>({code,level:l.id,title:'Indikator ilustratif '+l.label,baseline:'0',target:'100 unit contoh',current:null,source:'Sumber ilustratif',
+    annual:Object.fromEntries([1,2,3,4].map(y=>[y,{label:String(y*25)+' unit contoh',metric:{value:y*25,unit:'count'}}])),
+    actuals:{'1':{value:20,unit:'count',note:'Simulasi'},'2':{value:45,unit:'count',note:'Simulasi'}}})));
+  const activities=groups.map(g=>({code:'A'+g.code,output:g.output,title:g.title,indicators:['OP'+g.output],assumptions:''}));
+  const logframe={levels,indicators,activities};
+  const programDocuments=Object.fromEntries([1,2,3,4].map(y=>[y,{entries:y<=2?groups.slice(0,3).map(g=>({key:'A'+g.code,name:g.code+' '+g.title,code:'A'+g.code,outcome:g.outcome,state:'demo'})):[],choices:[],rootUrl:null,canCreate:false}]));
+  return {logframe,programDocuments,mode:'demo' ,filename:'Data contoh yang dibuat di browser',digest:'Tidak berlaku (simulasi)',synced:null,interval:0,
     changes:'Pratinjau publik tidak terhubung ke Google Drive atau workbook.',groups,tasks,master,dashboard,partners,years,issues,links:[],documents:{},
     layout:{roles,headers:{master:headers,dash:{code:'Kode',title:'Uraian',partner:'Mitra',taskCount:'Tugas',target:'Target',progress:'Capaian',reported:'Dilaporkan'}},
       names:{master:'Kalender ilustratif',dash:'Ringkasan ilustratif'},dataStart:1,titleFields:['title'],indicatorFields:['indicator'],activityFields:['pic','indicator','title']},

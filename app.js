@@ -69,7 +69,7 @@ function render(){
  const controls=page==='db'?syncControl():btn('filters',icon('filter',17)+'Filter'+(filters.length?' ('+filters.length+')':''),'border')+btn('export',icon('download',18)+'Ekspor CSV','primary');
  $('#main').innerHTML='<div class="demo-notice" role="note"><strong>'+icon('info',19)+' PRATINJAU PUBLIK</strong><span>Data simulasi untuk memperlihatkan fitur; bukan realisasi WAVES. Login dan Google Drive belum terhubung.</span></div><div class="intro"><div><h1>'+titles[page]+'</h1><p>'+subtitle+(data.mode==='drive'?' <i>·</i> <span id="last">Sinkron '+esc(stamp(data.synced))+'</span>':'')+'</p></div><div class="actions">'+controls+'</div></div>'+
  ((filters.length||year)&&page!=='db'?'<div class="chips">'+(year?btn('reset',yearLabel()+icon('close',14),'chip'):'')+(year&&tempYears[year]?btn('editYear','Ubah periode','text'):'')+chips+btn('reset','Hapus filter','text')+'</div>':'')+
- (year&&!range&&page!=='db'?panel('Tahun '+year,yearForm()):chapters[page]());
+ (year&&!range&&page!=='db'&&page!=='folder'&&!(page==='list'&&tab==='framework'&&data.logframe)&&page!=='home'?panel('Tahun '+year,yearForm()):chapters[page]());
  document.title=titles[page]+' · DEMO WAVES';
 }
 function yearForm(){
@@ -82,7 +82,7 @@ function kpi(action,title,value,sub,ic,color){
 function summary(){
  const stats=aggregate(rows),dates=rows.filter(t=>t.end).length,review=rows.filter(t=>checkDue(t,now)).length,late=rows.filter(t=>overdue(t,now)).length;
  const hero=btn('nav:chart',ocean()+'<span class="khead">'+icon('target',21)+'Capaian tercatat '+icon('info',16)+'</span><span class="heroValues"><strong class="big">'+percent(stats.progress)+'</strong><span>Target 100%</span></span>'+meter(stats.progress)+'<span class="kfoot">'+stats.reported+' dari '+rows.length+' tugas dilaporkan</span>','panel kpi hero');
- return '<div class="metrics">'+hero+
+ return (data.logframe?annualOverview():'')+'<div class="metrics">'+hero+
  kpi('tree','Total aktivitas',stats.count,unique(rows.map(t=>t.outcome)).length+' outcome &nbsp;·&nbsp; '+unique(rows.map(t=>t.output)).length+' output','layers','violet')+
  kpi('due:planned','Tugas bertenggat',dates+'<em> / '+rows.length+'</em>',(rows.length-dates)+' tanpa tanggal akhir','calendar','mint')+
  kpi('attention','Perlu perhatian',review+late,review+' perlu konfirmasi · '+late+' terlambat','clock','amber')+'</div>'+
@@ -146,9 +146,9 @@ function activityLine(g){
  return btn('group:'+g.id,'<b class="code">'+esc(g.code)+'</b><span>'+esc(g.title)+'<small>'+esc(g.partner)+' · Dashboard '+g.id+' · '+items.length+' tugas</small></span><span>'+percent(s.progress)+meter(s.progress)+'</span>'+icon('right',16),'activity');
 }
 function activities(){
- const opts=[['tree','Hierarki'],['table','Tugas ('+rows.length+')'],['ind','Indikator'],['extra','Baris tambahan']];
+ const opts=[...(data.logframe?[['framework','Logframe EU']]:[]),['tree','Hierarki tugas'],['table','Tugas ('+rows.length+')'],['ind','Indikator'],['extra','Baris tambahan']];
  let inside='';
- if(tab==='table'){
+ if(tab==='framework'&&data.logframe){inside=framework()}else if(tab==='table'){
   const items=sort==='due'?sorted(rows):sort==='source'?rows:[...rows].sort((a,b)=>a.act.code.localeCompare(b.act.code));
   inside=panel('Daftar tugas',taskTable(items),choose('sort',[['due','Urut tenggat'],['group','Kode aktivitas'],['source','Baris Excel']],sort,'Urutkan tugas'));
  }else if(tab==='tree'){
@@ -231,9 +231,10 @@ function docBody(g){
  empty('Tidak ada dokumen asli di pratinjau publik.');
 }
 function documents(){
- return panel('Pustaka program','<div class="pad">'+data.links.map(l=>'<p>'+link(l.url,'Tautan sumber')+' · '+esc(l.sheet+'!'+l.cell)+'</p>').join('')+
+ const structured=data.logframe||Object.keys(data.programDocuments||{}).length;
+ return (structured?annualDocuments():'')+panel('Pustaka program','<div class="pad">'+data.links.map(l=>'<p>'+link(l.url,'Tautan sumber')+' · '+esc(l.sheet+'!'+l.cell)+'</p>').join('')+
  '<p>Keberadaan berkas tidak mengubah capaian. Daftar persyaratan dan izin Drive menentukan berkas yang bisa diperiksa.</p><p>'+esc(data.changes||'Belum ada riwayat perubahan dalam sesi ini.')+'</p></div>',syncControl())+
- panel('Folder aktivitas',unique(rows.map(t=>t.act)).map((g,i)=>'<details'+(i===0?' open':'')+'><summary>'+esc(g.code+' · '+g.title)+' '+badge('Upload · demo','s2')+'</summary>'+docBody(g)+'</details>').join('')||empty('Tidak ada hasil.'));
+ (structured?'':panel('Folder aktivitas tracker',unique(rows.map(t=>t.act)).map((g,i)=>'<details'+(i===0?' open':'')+'><summary>'+esc(g.code+' · '+g.title)+' '+badge('Upload · demo','s2')+'</summary>'+docBody(g)+'</details>').join('')||empty('Tidak ada hasil.')));
 }
 function rawDetails(raw={},keys,header=layout().headers.master){
  return '<dl>'+(keys||Object.keys(raw)).map(k=>detail(k+' · '+(header[k]||''),raw[k])).join('')+'</dl>';
@@ -313,7 +314,7 @@ function handle(action){
  const [a,b,c]=action.split(':');
  if(a==='menu'){document.body.classList.toggle(innerWidth<=940?'open':'compact');return}
  if(a==='close')return dialog.close();
- if(a==='nav')return navigate(b);
+ if(a==='nav'){if(b==='list'&&data.logframe)tab='framework';return navigate(b)}
  if(a==='raw'){
   const r=data.partners[b]?.find(r=>r.row===+c),raw=r?.fields||(b==='master'?data.master[c]:data.dashboard[c]);
   return openDrawer(sourceName(b)+' · #'+c,(r?.source?btn('raw:master:'+r.source,esc(sourceName('master'))+' #'+r.source,'border'):'')+
@@ -332,7 +333,12 @@ function handle(action){
  }
  if(a==='global'){f={};year='';return toList({deadline:b})}
  if(a==='editYear')return openDrawer(yearLabel(),yearForm());
- if(a==='year'){year=b;f={};tab='tree';return navigate('list')}
+ if(a==='annual'){year=b;f={};tab=data.logframe?'framework':'tree';return navigate('list')}
+ if(a==='yearDocs'){year=b;f={};return navigate('folder')}
+ if(a==='programDemo')return openDrawer('Folder aktivitas · pratinjau','<p>Simulasi folder. Tidak ada dokumen nyata atau izin Google di pratinjau publik.</p><button class="border" disabled>Upload ke Google Drive</button>');
+ if(a==='programOpen')return openProgramFolder(b,c);
+ if(a==='programCreate')return createProgramFolder(b,c);
+ if(a==='year'){year=b;f={};tab=data.logframe?'framework':'tree';return navigate(data.logframe?'folder':'list')}
  if(a==='tree'){tab='tree';return navigate('list')}
  if(a==='table')return toList();
  if(a==='due')return toList({deadline:b});
@@ -371,7 +377,7 @@ document.addEventListener('input', e=>{if(e.target.form?.id==='filterForm')e.tar
 document.addEventListener('submit',e=>{
  e.preventDefault();
  const values=Object.fromEntries(new FormData(e.target));
- if(e.target.id==='search')return toList({q:values.q.trim()});
+ if(e.target.id==='search'){if(data.logframe){f={q:values.q.trim()};tab='framework';return navigate('list')}return toList({q:values.q.trim()})}
  if(e.target.id==='yearForm'){
   const {start,end}=values;
   const invalid=entries({...tempYears,...data.years}).some(([k,pair])=>k!==year&& (k<year?pair[1]>=start:pair[0]<=end));
