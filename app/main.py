@@ -1,6 +1,8 @@
 """One ASGI worker per instance. OAuth flows, grants and data never leave session RAM."""
 import asyncio
 import time
+import json
+import sqlite3
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -14,8 +16,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .config import Config
 from .google import Denied, access, finish, random_id, start
-from .sync import Unavailable, synchronize, list_folder
+from .sync import Unavailable, synchronize, list_folder, info
 from .program import read_plan, year_index, create_folder
+from .manual_progress import ProgressStore, ProgressInvalid, ProgressConflict, allowed_keys
 from .logframe import read_logframe
 from .workbook import Invalid
 from .upload import UploadInvalid, UploadUnknown, create_document, filename, verify_content
@@ -34,6 +37,7 @@ def create_app(config=None, transport=None):
     throttle=asyncio.Semaphore(3)
     upload_slots=asyncio.Semaphore(2)
     program_write_lock=asyncio.Lock()
+    progress_store=ProgressStore(cfg.manual_progress_db) if cfg.manual_progress_db else None
 
     def purge():
         for store in (flows,sessions):
@@ -136,6 +140,18 @@ def create_app(config=None, transport=None):
         res.headers["Clear-Site-Data"]='"cache", "storage"'
         return res
 
+    async def with_progress(result, session):
+        status={"enabled":bool(progress_store),"canEdit":False,"records":{}}
+        if progress_store:
+            try:
+                plan=await asyncio.to_thread(read_plan,cfg.program_plan_path)
+                status["records"]=await asyncio.to_thread(progress_store.records,allowed_keys(plan))
+                status["canEdit"]=session.get("email") in cfg.manual_progress_editors
+            except (Invalid,sqlite3.Error,OSError,ValueError):
+                # A broken optional registry must not make the official tracker unavailable.
+                status.update(enabled=False,canEdit=False,records={})
+        return {**result,"manualProgress":status}
+
     @app.get("/api/data")
     async def data(request:Request):
         purge()
@@ -147,7 +163,7 @@ def create_app(config=None, transport=None):
             if not local and sessions.get(key) is not session:
                 raise HTTPException(401)
             if session.get("last") and time.monotonic()-session["last"]<5:
-                return JSONResponse(session["result"])
+                return JSONResponse(await with_progress(session["result"],session))
             try:
                 async with throttle, asyncio.timeout(90):
                     result=await synchronize(app.state.http,cfg,session)
@@ -160,7 +176,7 @@ def create_app(config=None, transport=None):
                 raise HTTPException(503,"Sumber belum bisa dibaca. Coba lagi.") from None
             if not local and (sessions.get(key) is not session or session["expires"]<=time.time()):
                 raise HTTPException(401)
-            return JSONResponse(result)
+            return JSONResponse(await with_progress(result,session))
 
 
     @app.post("/api/activities/{activity_id}/documents", status_code=201)
@@ -243,6 +259,51 @@ def create_app(config=None, transport=None):
         if len(matches)!=1 or index["error"]:
             raise HTTPException(404,"Folder belum dipetakan atau tidak dapat diperiksa.")
         return auth,plan,index,matches[0]
+
+    @app.put("/api/manual-progress/{year}/{key}")
+    async def save_progress(year:str,key:str,request:Request):
+        purge()
+        s_key=request.cookies.get(sid)
+        session=sessions.get(s_key)
+        if local or not session:
+            raise HTTPException(401,"Masuk dengan Google.")
+        if not progress_store or session.get("email") not in cfg.manual_progress_editors:
+            raise HTTPException(403,"Anda tidak memiliki izin mengubah progres manual.")
+        if request.headers.get("content-type")!="application/json":
+            raise HTTPException(415,"Gunakan format JSON.")
+        payload=bytearray()
+        async for chunk in request.stream():
+            if len(payload)+len(chunk)>2048:
+                raise HTTPException(413,"Data terlalu besar.")
+            payload.extend(chunk)
+        try:
+            body=json.loads(payload)
+            if not isinstance(body,dict) or set(body)!={"value","expectedRevision"}:
+                raise ProgressInvalid("Format pengisian tidak valid.")
+            async with session["lock"]:
+                if sessions.get(s_key) is not session or session["expires"]<=time.time():
+                    raise HTTPException(401,"Masuk kembali.")
+                plan=await asyncio.to_thread(read_plan,cfg.program_plan_path)
+                activity=f"{year}:{key}"
+                if activity not in allowed_keys(plan):
+                    raise HTTPException(404,"Aktivitas tidak terdaftar untuk pengisian manual.")
+                # Require current access to the program workbook; no Drive write is performed.
+                auth={"Authorization":"Bearer "+await access(app.state.http,cfg,session)}
+                meta=await info(app.state.http,auth,cfg.book)
+                if meta.get("capabilities",{}).get("canDownload") is not True:
+                    raise Unavailable()
+                return await asyncio.to_thread(progress_store.write,activity,body["value"],body["expectedRevision"])
+        except ProgressConflict as exc:
+            raise HTTPException(409,str(exc)) from None
+        except (ProgressInvalid,json.JSONDecodeError,UnicodeDecodeError):
+            raise HTTPException(422,"Target, realisasi, satuan atau revisi tidak valid.") from None
+        except Denied:
+            sessions.pop(s_key,None)
+            raise HTTPException(401,"Akses Google berakhir.") from None
+        except Unavailable:
+            raise HTTPException(403,"Periksa izin sumber program.") from None
+        except (Invalid,OSError,sqlite3.Error,httpx.HTTPError,ValueError,KeyError):
+            raise HTTPException(503,"Penyimpanan progres belum dikonfirmasi. Muat ulang sebelum mencoba lagi.") from None
 
     @app.api_route("/api/program/{year}/{key}",methods=["GET","POST"])
     @app.post("/api/program/{year}/{key}/documents")

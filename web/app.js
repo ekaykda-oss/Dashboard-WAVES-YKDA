@@ -396,6 +396,8 @@ function handle(action){
  if(a==='editYear')return openDrawer(yearLabel(),yearForm());
  if(a==='annual'){year=b;f={};tab=data.logframe?'framework':'tree';return navigate('list')}
  if(a==='yearDocs'){year=b;f={};return navigate('folder')}
+ if(a==='manualEdit')return manualEditor(b,c);
+ if(a==='manualReset')return manualReset(b,c);
  if(a==='programDemo')return openDrawer('Folder aktivitas · pratinjau','<p>Simulasi folder. Tidak ada dokumen nyata atau izin Google di pratinjau publik.</p><button class="border" disabled>Upload ke Google Drive</button>');
  if(a==='programOpen')return openProgramFolder(b,c);
  if(a==='programCreate')return createProgramFolder(b,c);
@@ -426,6 +428,7 @@ document.addEventListener('click',e=>{
  if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)dialog.close();
 });
 document.addEventListener('change',e=>{
+ if(e.target.form?.id==='manualProgressForm')return manualPreview(e.target.form);
  const {name,value}=e.target;
  if(name==='chart')chart=value;
  else if(name==='near')near=value;
@@ -434,9 +437,10 @@ document.addEventListener('change',e=>{
  else return;
  render();
 });
-document.addEventListener('input', e=>{if(e.target.form?.id==='filterForm')e.target.form.elements.to.setCustomValidity('')});
+document.addEventListener('input', e=>{if(e.target.form?.id==='manualProgressForm')return manualPreview(e.target.form);if(e.target.form?.id==='filterForm')e.target.form.elements.to.setCustomValidity('')});
 document.addEventListener('submit',e=>{
  e.preventDefault();
+ if(e.target.id==='manualProgressForm')return manualSave(e.target);
  if(e.target.matches('.upload-form'))return uploadSelected(e.target);
  const values=Object.fromEntries(new FormData(e.target));
  if(e.target.id==='search'){if(data.logframe){f={q:values.q.trim()};tab='framework';return navigate('list')}return toList({q:values.q.trim()})}
@@ -465,7 +469,7 @@ async function logout(){
  catch{notify('Gagal keluar. Periksa koneksi dan ulangi.')}
 }
 async function load(manual=false,afterUpload=false){
- if(pending||uploading)return;
+ if(pending||uploading||manualSaving||dialog.querySelector('#manualProgressForm')&&dialog.open)return;
  pending=true;
  try{
    if(manual)notify('Memeriksa perubahan…');
@@ -474,7 +478,7 @@ async function load(manual=false,afterUpload=false){
    if(res.status===403)return login('Akses berkas ditolak. Periksa izin Drive dan cakupan OAuth.');
    if(!res.ok)throw Error((await res.json()).detail||'Sinkronisasi tidak berhasil.');
    const next=await res.json();
-  const redraw=!data||manual||afterUpload||!!$('#stale')||data.digest!==next.digest||data.docDigest!==next.docDigest||now!==jakarta();
+  const redraw=!data||manual||afterUpload||!!$('#stale')||data.digest!==next.digest||data.docDigest!==next.docDigest||JSON.stringify(data.manualProgress)!==JSON.stringify(next.manualProgress)||now!==jakarta();
   data=next;lastSync=Date.now();now=jakarta();pending=false;
   if(redraw){all=joinData(data);dialog.close();shell()}
   else if(page==='db'&&!dialog.open&&!document.activeElement.matches('input'))render();

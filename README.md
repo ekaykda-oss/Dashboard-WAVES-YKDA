@@ -92,3 +92,10 @@ Uji lokal dengan `python scripts/local.py /path/Tracker.xlsx --logframe /path/Lo
 ### Tahun 2 – uraian aktivitas
 
 Tiga Specific Objectives dan 13 uraian aktivitas pada `web/year2-plan.js` mengikuti arahan pengguna. Nama folder penyimpanan tetap mengikuti konfigurasi privat, dengan uraian lengkap ditampilkan pada dashboard untuk aktivitas yang cocok berdasarkan tahun, kode, outcome, dan kunci. FSTP tetap dikelompokkan pada Outcome 3 di dokumen Tahun 2 sambil mempertahankan kode logframe A2.2.6.
+
+### Progres aktivitas manual (Tahun 1 dan Tahun 2)
+Setiap folder aktivitas yang terdaftar menampilkan target, realisasi, status dan persentase manual, terpisah dari tracker Excel dan indikator logframe. Pilih realisasi 0–100% atau masukkan jumlah target (>0), realisasi (>=0), dan satuan. Nilai kosong berbeda dari nol; realisasi jumlah di atas target diperbolehkan, dengan bar visual maksimum 100%. Data belum diisi tidak dihitung sebagai tercapai. ID penyimpanan adalah tahun + key folder, bukan kode aktivitas saja.
+
+- GitHub Pages: hanya data lokal pada browser/perangkat tersebut; jangan masukkan data sensitif. Isian tidak dikirim atau disimpan di GitHub.
+- Server privat: opsional, aktifkan `MANUAL_PROGRESS_DB=/private/manual-progress.sqlite3` pada volume privat yang persisten dan dapat ditulis UID 10001. Tetapkan `MANUAL_PROGRESS_EDITORS` sebagai daftar email editor yang merupakan subset `ALLOWED_EMAILS` (kosong berarti hanya baca). Database dibuat otomatis; backup bersama volume privat. Akun yang diizinkan membaca workbook dapat melihat progres; hanya editor terdaftar dapat mengubah. Revisi mencegah perubahan antar pengguna tertimpa diam-diam.
+- Tidak ada perubahan pada workbook, logframe, struktur Google Drive atau data capaian resmi. Jangan simpan database atau file konfigurasinya dalam repositori.

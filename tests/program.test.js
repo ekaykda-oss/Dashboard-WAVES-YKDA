@@ -26,7 +26,7 @@ test('Year 2 production folder rows display full titles without changing permiss
  const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
  const ctx={data,year:'2',esc,icon:()=>'',btn:(action,label)=>'<button data-action="'+action+'">'+label+'</button>',panel:(title,body,badge)=>title+body+badge,badge:s=>s,empty:s=>s,link:()=>''};
  vm.createContext(ctx);
- for(const file of ['year2-plan.js','program.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../web',file),'utf8'),ctx);
+ for(const file of ['year2-plan.js','manual-progress.js','program.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../web',file),'utf8'),ctx);
  const html=vm.runInContext('annualDocuments()',ctx);
  assert.equal((html.match(/class="program-folder"/g)||[]).length,13);
  assert.equal((html.match(/class="program-objective"/g)||[]).length,3);

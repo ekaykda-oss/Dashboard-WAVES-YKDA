@@ -30,6 +30,8 @@ class Config:
     upload_max_bytes: int
     logframe_path: Path | None = None
     program_plan_path: str = ""
+    manual_progress_db: Path | None = None
+    manual_progress_editors: frozenset = field(default_factory=frozenset, repr=False)
 
     @property
     def scopes(self):
@@ -95,5 +97,11 @@ class Config:
             check(path.is_file() and path.suffix.lower()==".xlsx", "Atur WAVES_XLSX ke berkas lokal.")
         logframe = Path(e["WAVES_LOGFRAME_XLSX"]).resolve() if e.get("WAVES_LOGFRAME_XLSX") else None
         check(not logframe or logframe.is_file() and logframe.suffix.lower()==".xlsx", "Periksa WAVES_LOGFRAME_XLSX.")
+        progress_db = Path(e["MANUAL_PROGRESS_DB"]).resolve() if e.get("MANUAL_PROGRESS_DB") else None
+        editors = frozenset(x.strip().lower() for x in e.get("MANUAL_PROGRESS_EDITORS","").split(",") if x.strip())
+        web = Path(__file__).resolve().parents[1] / "web"
+        check(not progress_db or (not local and e.get("PROGRAM_PLAN_JSON") and progress_db.parent.is_dir()
+              and not progress_db.is_relative_to(web) and progress_db.suffix in (".sqlite", ".sqlite3")), "Periksa lokasi database progres privat dan rencana program.")
+        check(not editors or (progress_db and editors <= emails), "Editor progres harus termasuk daftar akun yang diizinkan.")
         return cls(mode,origin,interval,years,folders,emails,client,secret,book,
-                   scopes,path,upload,upload_mb*1024**2,logframe,e.get("PROGRAM_PLAN_JSON",""))
+                   scopes,path,upload,upload_mb*1024**2,logframe,e.get("PROGRAM_PLAN_JSON",""),progress_db,editors)

@@ -296,3 +296,24 @@ aside button.active .tail{color:#fff}
 /* Year 2 specific-objective text and long activity titles. */
 .program-objective{background:#f2f8f7;border-left:3px solid var(--nav);border-radius:6px;padding:12px 14px;margin:9px 0 14px;font-size:.875rem;line-height:1.55;overflow-wrap:anywhere}
 .program-objective b{display:block;color:var(--nav);margin-bottom:4px}.program-objective p{margin:0}.program-folder strong{line-height:1.5;display:block}.program-category h3 small{font-size:.74rem;color:var(--muted);font-weight:500}
+/* Activity progress, explicitly separated from official indicators. */
+.manual-card{grid-column:2/-1;min-width:0;display:grid;gap:9px;border:1px solid #D7E6E5;border-radius:12px;padding:13px 15px;background:#F9FCFB;font-size:.875rem;line-height:1.45}
+.manual-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--nav);font-weight:700}
+.manual-button{min-height:33px;font-size:.8rem;white-space:normal}
+.manual-values{display:flex;flex-wrap:wrap;gap:8px 24px;color:var(--ink)}
+.manual-card .badge,.manual-preview .badge{display:block;width:fit-content;max-width:100%;white-space:normal}
+.manual-card progress,.manual-preview progress{height:10px;width:100%;margin:2px 0}
+.manual-ratio{color:var(--muted);font-variant-numeric:tabular-nums}
+.manual-ratio b{font-size:1.06rem;color:var(--nav)}
+.manual-empty-track{height:10px;border-radius:8px;background:repeating-linear-gradient(135deg,#E3EAE9 0,#E3EAE9 5px,#F0F4F3 5px,#F0F4F3 10px)}
+.manual-card .manual-source,.manual-source{font-size:.75rem;line-height:1.45;color:var(--muted);margin:0}
+.manual-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 20px 20px}
+.manual-summary>div{border:1px solid #D7E6E5;border-radius:10px;padding:12px;background:#F9FCFB;min-width:0}
+.manual-summary small{display:block;color:var(--muted);line-height:1.4}
+.manual-summary strong{display:block;font-size:1.45rem;color:var(--nav);margin-top:5px;font-variant-numeric:tabular-nums}
+.manual-summary p{grid-column:1/-1;margin:0;color:var(--muted);font-size:.78rem;line-height:1.4}
+.manual-preview{border:1px solid #D7E6E5;border-radius:10px;background:#F9FCFB;padding:14px;display:grid;gap:10px;color:var(--muted);font-size:.85rem}
+#manualProgressForm [hidden]{display:none!important}
+#manualProgressForm [data-manual-mode]{display:grid;gap:12px}
+.manual-error{color:#9D302C;font-size:.85rem;margin:0}
+@media(max-width:560px){.manual-card{grid-column:1/-1;padding:12px}.manual-summary{grid-template-columns:1fr;margin:0 16px 16px}.manual-summary>div{display:flex;align-items:center;justify-content:space-between;gap:10px}.manual-summary strong{margin-top:0;white-space:nowrap}.manual-summary small{font-size:.78rem}}

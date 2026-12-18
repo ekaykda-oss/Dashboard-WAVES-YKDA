@@ -25,7 +25,7 @@ jobs:
           if git ls-files | grep -iE '(^|/)(private/|snapshot\.js|\.env$)|\.(xlsx?|pem|key|csv|p12|zip)$'; then exit 1; fi
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: node --check web/app.js && node --check web/icons.js && node --test tests/model.test.js
+      - run: node --check web/app.js && node --check web/icons.js && node --check web/manual-progress.js && node --test tests/*.test.js
       - run: docker build -t waves:check .
       - run: python -m pip install playwright==1.62.0
       - run: python -m playwright install --with-deps chromium firefox webkit
