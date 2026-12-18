@@ -52,7 +52,23 @@ function createDemoData(today) {
     actuals:{'1':{value:20,unit:'count',note:'Simulasi'},'2':{value:45,unit:'count',note:'Simulasi'}}})));
   const activities=groups.map(g=>({code:'A'+g.code,output:g.output,title:g.title,indicators:['OP'+g.output],assumptions:''}));
   const logframe={levels,indicators,activities};
-  const programDocuments=Object.fromEntries([1,2,3,4].map(y=>[y,{entries:y<=2?groups.slice(0,3).map(g=>({key:'A'+g.code,name:g.code+' '+g.title,code:'A'+g.code,outcome:g.outcome,state:'demo'})):[],choices:[],rootUrl:null,canCreate:false}]));
+  // These nine user-supplied folder labels are exact; no Drive IDs, links, files or metrics are included.
+  // Keys distinguish separate document folders sharing the same activity code.
+  const yearOneEntries=[
+    ['stakeholder','1.1.1 Stakeholder Engagement','A1.1.1','1'],
+    ['baseline','1.1.1 Baseline Study','A1.1.1','1'],
+    ['tot-gesi','1.1.2 TOT GESI','A1.1.2','1'],
+    ['gesi-awareness','1.1.3 Organisation of GESI Awareness','A1.1.3','1'],
+    ['nursery','2.1.3 Kebun Bibit','A2.1.3','2'],
+    ['tot-seaweed','2.1.3 ToT Seaweed','A2.1.3','2'],
+    ['mangrove','2.1.4 Training on Mangrove Conservation','A2.1.4','2'],
+    ['market','2.3.1 Market Analysis','A2.3.1','2'],
+    ['cso','3.1.1 CSO','A3.1.1','3'],
+  ].map(([key,name,code,outcome])=>({key,name,code,outcome,state:'demo',reference:'user-list'}));
+  const programDocuments=Object.fromEntries([1,2,3,4].map(y=>[y,{
+    entries:y===1?yearOneEntries:y===2?groups.slice(0,3).map(g=>({key:'A'+g.code,name:g.code+' '+g.title,code:'A'+g.code,outcome:g.outcome,state:'demo'})):[],
+    source:y===1?'user-list':'demo',choices:[],rootUrl:null,canCreate:false
+  }]));
   return {logframe,programDocuments,mode:'demo' ,filename:'Data contoh yang dibuat di browser',digest:'Tidak berlaku (simulasi)',synced:null,interval:0,
     changes:'Pratinjau publik tidak terhubung ke Google Drive atau workbook.',groups,tasks,master,dashboard,partners,years,issues,links:[],documents:{},
     layout:{roles,headers:{master:headers,dash:{code:'Kode',title:'Uraian',partner:'Mitra',taskCount:'Tugas',target:'Target',progress:'Capaian',reported:'Dilaporkan'}},

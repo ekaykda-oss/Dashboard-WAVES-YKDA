@@ -60,9 +60,9 @@ function annualDocuments(){
     e.state==='missing'&&info.canCreate?btn('programCreate:'+y+':'+e.key,'Buat folder','primary'):
     e.state==='demo'?btn('programDemo:'+y+':'+e.key,'Lihat folder','border'):badge(e.state==='duplicate'?'Nama duplikat':e.state==='demo'?'Pratinjau':'Belum terhubung','s0'))+'</div></div>';
   const list=info.entries||[],grouped=[...new Set(list.map(e=>e.outcome||'Lainnya'))];
-  const blocks=grouped.map(o=>'<div class="program-category"><h3>'+esc(o==='Lainnya'?o:'Outcome '+o)+'</h3>'+list.filter(e=>(e.outcome||'Lainnya')===o).map(row).join('')+'</div>').join('');
+  const blocks=grouped.map(o=>{const items=list.filter(e=>(e.outcome||'Lainnya')===o);return '<div class="program-category"><h3>'+esc(o==='Lainnya'?o:'Outcome '+o)+' <small>· '+items.length+' folder</small></h3>'+items.map(row).join('')+'</div>'}).join('');
   const choice=info.choices?.length?'<details><summary>Tambah folder aktivitas</summary>'+info.choices.map(row).join('')+'</details>':'';
-  return panel('Tahun '+y+' · Dokumen', '<div class="pad">'+(info.rootUrl?link(info.rootUrl,'Buka folder induk di Google Drive'):'<p>'+ (data.mode==='demo'?'Simulasi. Tidak terhubung ke Google Drive.':'Folder induk belum tersedia atau akses belum dikonfirmasi.')+'</p>')+(info.error?'<p>Drive tidak dapat diperiksa; tidak ada perubahan dilakukan.</p>':'')+'</div>'+ (blocks||empty('Belum ada folder aktivitas.'))+choice, badge(list.length+' folder / rencana','s2'),'year-docs');
+  return panel('Tahun '+y+' · Dokumen', '<div class="pad">'+(info.rootUrl?link(info.rootUrl,'Buka folder induk di Google Drive'):'<p>'+ (data.mode==='demo'?(info.source==='user-list'?'Daftar folder sesuai referensi Tahun 1. Isi dokumen belum terhubung ke Google Drive.':'Simulasi. Tidak terhubung ke Google Drive.'):'Folder induk belum tersedia atau akses belum dikonfirmasi.')+'</p>')+(info.error?'<p>Drive tidak dapat diperiksa; tidak ada perubahan dilakukan.</p>':'')+'</div>'+ (blocks||empty('Belum ada folder aktivitas.'))+choice, badge(list.length+' folder / rencana','s2'),'year-docs');
  }).join('');
 }
 async function programRequest(y,key,method='GET'){
