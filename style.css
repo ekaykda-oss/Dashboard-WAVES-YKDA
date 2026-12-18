@@ -292,3 +292,7 @@ aside button.active .tail{color:#fff}
 .year-docs>details{padding:12px 20px}
 @media(max-width:1250px){.year-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.year-grid{grid-template-columns:1fr;padding:12px}.program-folder{grid-template-columns:35px minmax(0,1fr)}.program-folder>.actions{grid-column:2}.lf-activity{grid-template-columns:62px 1fr}.lf-progress{grid-column:2;text-align:left}.lf-level{margin:8px}.lf-level>summary{flex-direction:column;gap:3px}}
+
+/* Year 2 specific-objective text and long activity titles. */
+.program-objective{background:#f2f8f7;border-left:3px solid var(--nav);border-radius:6px;padding:12px 14px;margin:9px 0 14px;font-size:.875rem;line-height:1.55;overflow-wrap:anywhere}
+.program-objective b{display:block;color:var(--nav);margin-bottom:4px}.program-objective p{margin:0}.program-folder strong{line-height:1.5;display:block}.program-category h3 small{font-size:.74rem;color:var(--muted);font-weight:500}

@@ -67,7 +67,7 @@ function render(){
  const chapters={home:summary,list:activities,calendar:calendarView,gantt:ganttView,chart:analytics,folder:documents,db:sources};
  const chips=filters.map(([k,v])=>btn('remove:'+k,esc(fields[k]+' • '+(k==='status'?STATUS[v]:k==='deadline'?deadlineLabels[v]:k==='month'?monthText(v):k==='group'?'D'+v:v))+icon('close',14),'chip')).join('');
  const controls=page==='db'?syncControl():btn('filters',icon('filter',17)+'Filter'+(filters.length?' ('+filters.length+')':''),'border')+btn('export',icon('download',18)+'Ekspor CSV','primary');
- $('#main').innerHTML='<div class="demo-notice" role="note"><strong>'+icon('info',19)+' PRATINJAU PUBLIK</strong><span>Realisasi dan indikator menggunakan simulasi. Nama 9 folder Tahun 1 mengikuti panduan asli. Google Drive belum terhubung.</span></div><div class="intro"><div><h1>'+titles[page]+'</h1><p>'+subtitle+(data.mode==='drive'?' <i>·</i> <span id="last">Sinkron '+esc(stamp(data.synced))+'</span>':'')+'</p></div><div class="actions">'+controls+'</div></div>'+
+ $('#main').innerHTML='<div class="demo-notice" role="note"><strong>'+icon('info',19)+' PRATINJAU PUBLIK</strong><span>Realisasi dan indikator menggunakan simulasi. Nama folder Tahun 1 dan Tahun 2 mengikuti panduan asli. Google Drive belum terhubung.</span></div><div class="intro"><div><h1>'+titles[page]+'</h1><p>'+subtitle+(data.mode==='drive'?' <i>·</i> <span id="last">Sinkron '+esc(stamp(data.synced))+'</span>':'')+'</p></div><div class="actions">'+controls+'</div></div>'+
  ((filters.length||year)&&page!=='db'?'<div class="chips">'+(year?btn('reset',yearLabel()+icon('close',14),'chip'):'')+(year&&tempYears[year]?btn('editYear','Ubah periode','text'):'')+chips+btn('reset','Hapus filter','text')+'</div>':'')+
  (year&&!range&&page!=='db'&&page!=='folder'&&!(page==='list'&&tab==='framework'&&data.logframe)&&page!=='home'?panel('Tahun '+year,yearForm()):chapters[page]());
  document.title=titles[page]+' · DEMO WAVES';
@@ -338,7 +338,11 @@ function handle(action){
  if(a==='programDemo'){
   const entry=data.programDocuments?.[b]?.entries?.find(e=>e.key===c);
   if(!entry)return notify('Folder tidak ditemukan.');
-  return openDrawer(entry.name,'<p><strong>Tahun '+esc(b)+'</strong> · Outcome '+esc(entry.outcome)+' · Aktivitas '+esc(entry.code)+'</p><p>'+(entry.reference==='user-list'?'Nama folder mengikuti daftar Tahun 1 yang diberikan. Isi folder belum diverifikasi.':'Nama folder ilustratif.')+'</p>'+empty('Dokumen belum ditampilkan. Hubungkan backend privat dan Google Drive untuk melihat isi folder.')+'<button class="border" disabled>Upload ke Google Drive</button>');
+  const metadata=yearTwoActivity(b,entry),objective=yearTwoObjective(b,entry.outcome),note=entry.note||metadata?.note;
+  return openDrawer(entry.name,'<p><strong>Tahun '+esc(b)+'</strong> · Outcome '+esc(entry.outcome)+' · Aktivitas '+esc(entry.code)+'</p>'+
+   (objective?'<div class="program-objective"><b>Specific Objective '+esc(entry.outcome)+'</b><p>'+esc(objective)+'</p></div>':'')+
+   (metadata?'<h3>Uraian aktivitas</h3><p>'+esc(metadata.activityTitle)+'</p>':'')+(note?'<p>'+esc(note)+'</p>':'')+
+   '<p>'+(entry.reference==='user-list'?'Nama folder mengikuti daftar Tahun '+esc(b)+' yang diberikan. Isi folder belum diverifikasi.':'Nama folder ilustratif.')+'</p>'+empty('Dokumen belum ditampilkan. Hubungkan backend privat dan Google Drive untuk melihat isi folder.')+'<button class="border" disabled>Upload ke Google Drive</button>');
  }
  if(a==='programOpen')return openProgramFolder(b,c);
  if(a==='programCreate')return createProgramFolder(b,c);

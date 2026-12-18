@@ -1,6 +1,7 @@
 'use strict';
 // Generated illustrative data. It does not read an actual workbook, account, or network.
 function createDemoData(today) {
+  const yearTwo=typeof WAVES_YEAR_TWO!=='undefined'?WAVES_YEAR_TWO:require('./year2-plan.js').WAVES_YEAR_TWO;
   const base = today.slice(0, 7) + '-01';
   const date = (offset, day) => {
     const d = new Date(base + 'T00:00:00Z');
@@ -66,8 +67,8 @@ function createDemoData(today) {
     ['cso','3.1.1 CSO','A3.1.1','3'],
   ].map(([key,name,code,outcome])=>({key,name,code,outcome,state:'demo',reference:'user-list'}));
   const programDocuments=Object.fromEntries([1,2,3,4].map(y=>[y,{
-    entries:y===1?yearOneEntries:y===2?groups.slice(0,3).map(g=>({key:'A'+g.code,name:g.code+' '+g.title,code:'A'+g.code,outcome:g.outcome,state:'demo'})):[],
-    source:y===1?'user-list':'demo',choices:[],rootUrl:null,canCreate:false
+    entries:y===1?yearOneEntries:y===2?yearTwo.entries.map(e=>({...e,state:'demo',reference:'user-list'})):[],
+    source:y<=2?'user-list':'demo',choices:[],rootUrl:null,canCreate:false
   }]));
   return {logframe,programDocuments,mode:'demo' ,filename:'Data contoh yang dibuat di browser',digest:'Tidak berlaku (simulasi)',synced:null,interval:0,
     changes:'Pratinjau publik tidak terhubung ke Google Drive atau workbook.',groups,tasks,master,dashboard,partners,years,issues,links:[],documents:{},
