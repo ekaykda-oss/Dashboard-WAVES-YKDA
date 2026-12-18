@@ -60,13 +60,13 @@ function annualDocuments(){
    return '<div class="program-folder"><span class="folder-symbol">'+icon('folder',23)+'</span><div><strong>'+esc(title)+'</strong>'+(metadata&&!sameTitle&&title!==e.name?'<small>Nama folder: '+esc(e.name)+'</small>':'')+(e.code?'<small>'+esc(e.code)+'</small>':'')+(note?'<small>'+esc(note)+'</small>':'')+'</div><div class="actions wrap">'+
    (e.state==='ready'&&e.folder?btn('programOpen:'+y+':'+e.key,'Buka dan upload','border')+link(e.folder.url,'Google Drive'):
     e.state==='missing'&&info.canCreate?btn('programCreate:'+y+':'+e.key,'Buat folder','primary'):
-    e.state==='demo'?btn('programDemo:'+y+':'+e.key,'Lihat folder','border'):badge(e.state==='duplicate'?'Nama duplikat':e.state==='demo'?'Pratinjau':'Belum terhubung','s0'))+'</div></div>';};
+    e.state==='demo'?btn('programDemo:'+y+':'+e.key,'Lihat folder','border'):badge(e.state==='duplicate'?'Nama duplikat':e.state==='demo'?'Pratinjau':'Belum terhubung','s0'))+'</div>'+manualCard(y,e)+'</div>';};
   const list=info.entries||[],grouped=[...new Set(list.map(e=>e.outcome||'Lainnya'))];
   const blocks=grouped.map(o=>{const items=list.filter(e=>(e.outcome||'Lainnya')===o),objective=yearTwoObjective(y,o);
    return '<div class="program-category"><h3>'+esc(o==='Lainnya'?o:'Outcome '+o)+' <small>· '+items.length+' folder</small></h3>'+
     (objective?'<div class="program-objective"><b>Specific Objective '+esc(o)+'</b><p>'+esc(objective)+'</p></div>':'')+items.map(row).join('')+'</div>'}).join('');
   const choice=info.choices?.length?'<details><summary>Tambah folder aktivitas</summary>'+info.choices.map(row).join('')+'</details>':'';
-  return panel('Tahun '+y+' · Dokumen', '<div class="pad">'+(info.rootUrl?link(info.rootUrl,'Buka folder induk di Google Drive'):'<p>'+ (data.mode==='demo'?(info.source==='user-list'?'Daftar folder sesuai panduan Tahun '+y+'. Isi dokumen belum terhubung ke Google Drive.':'Simulasi. Tidak terhubung ke Google Drive.'):'Folder induk belum tersedia atau akses belum dikonfirmasi.')+'</p>')+(info.error?'<p>Drive tidak dapat diperiksa; tidak ada perubahan dilakukan.</p>':'')+'</div>'+ (blocks||empty('Belum ada folder aktivitas.'))+choice, badge(list.length+' folder / rencana','s2'),'year-docs');
+  return panel('Tahun '+y+' · Dokumen', '<div class="pad">'+(info.rootUrl?link(info.rootUrl,'Buka folder induk di Google Drive'):'<p>'+ (data.mode==='demo'?(info.source==='user-list'?'Daftar folder sesuai panduan Tahun '+y+'. Isi dokumen belum terhubung ke Google Drive.':'Simulasi. Tidak terhubung ke Google Drive.'):'Folder induk belum tersedia atau akses belum dikonfirmasi.')+'</p>')+(info.error?'<p>Drive tidak dapat diperiksa; tidak ada perubahan dilakukan.</p>':'')+'</div>'+manualYearSummary(y,list)+ (blocks||empty('Belum ada folder aktivitas.'))+choice, badge(list.length+' folder / rencana','s2'),'year-docs');
  }).join('');
 }
 async function programRequest(y,key,method='GET'){
