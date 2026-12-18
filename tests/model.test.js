@@ -35,3 +35,5 @@ if(process.env.WAVES_JSON)test('rekonsiliasi snapshot lokal dengan sumber Excel'
   assert.equal(items.filter(t=>t.group===group.id).length,group.refs.length);
  }
 });
+
+require('./program.test.js');

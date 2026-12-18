@@ -80,3 +80,11 @@ python tests/browser.py
 ```
 
 CI memakai workbook sintetis yang dibuat sementara di dalam pengujian. Seluruh jalur aplikasi produksi membaca berkas nyata dan tidak memuat data contoh.
+
+## Logframe EU dan dokumen Tahun 1–4
+
+Fitur baru membaca workbook privat dengan tiga lembar: `Logframe (EU format)`, `Activity matrix`, dan `Annual targets`. Atur `WAVES_LOGFRAME_XLSX` ke salinan XLSX di volume privat server. Aktivitas dan indikator dipertahankan berdasarkan kode resmi. Target tahunan yang tidak ada tetap kosong; `Current value` tidak dialokasikan ke tahun tertentu. Untuk penilaian tahunan, tambahkan sheet opsional `Annual actuals` dengan header **Code | Year | Actual | Unit | Note**. Gunakan tahun 1–4, nilai angka (misalnya 30 untuk 30%, bukan 0.30), serta unit `count`, `%`, atau `ha`. Rasio realisasi/target hanya dihitung jika satuan sama dan target positif; jumlah target yang tercapai tidak digabung dengan persentase tugas. Nilai kosong tidak dianggap nol.
+
+`PROGRAM_PLAN_JSON` menunjuk JSON privat dengan struktur `{"roots":{"1":"FOLDER_ID","2":"","3":"","4":""},"years":{"1":[{"key":"A1.1.1","code":"A1.1.1","name":"Nama folder tepat","outcome":"1"}],"2":[],"3":[],"4":[]}}`. Root harus berbeda untuk setiap tahun. Folder yang sudah ada dicocokkan menurut nama persis, termasuk yang tidak ada dalam daftar rencana. Folder dengan nama ganda ditandai tanpa menebak identitas. Folder yang belum ada dibuat atas tindakan pengguna yang berizin; tahun 3–4 kosong sampai pengguna memilih kegiatan resmi. Klik folder untuk melihat subfolder dan berkas, serta unggah dokumen baru (bukan menimpa). Subfolder dapat dikelola melalui tautan Drive. Data dan ID folder tidak boleh masuk Git. Root yang belum dipetakan atau folder yang belum memiliki izin tidak dapat ditulis. Mode Pages hanya demonstrasi anonim, tidak menjalankan OAuth atau transfer file.
+
+Uji lokal dengan `python scripts/local.py /path/Tracker.xlsx --logframe /path/Logframe.xlsx --plan /path/program-plan.json`; mode lokal tidak menulis Drive.

@@ -28,6 +28,8 @@ class Config:
     path: Path
     upload_enabled: bool
     upload_max_bytes: int
+    logframe_path: Path | None = None
+    program_plan_path: str = ""
 
     @property
     def scopes(self):
@@ -91,5 +93,7 @@ class Config:
                   "Konfigurasi Google atau daftar akses belum lengkap.")
         else:
             check(path.is_file() and path.suffix.lower()==".xlsx", "Atur WAVES_XLSX ke berkas lokal.")
+        logframe = Path(e["WAVES_LOGFRAME_XLSX"]).resolve() if e.get("WAVES_LOGFRAME_XLSX") else None
+        check(not logframe or logframe.is_file() and logframe.suffix.lower()==".xlsx", "Periksa WAVES_LOGFRAME_XLSX.")
         return cls(mode,origin,interval,years,folders,emails,client,secret,book,
-                   scopes,path,upload,upload_mb*1024**2)
+                   scopes,path,upload,upload_mb*1024**2,logframe,e.get("PROGRAM_PLAN_JSON",""))

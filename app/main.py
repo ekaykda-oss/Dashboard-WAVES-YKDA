@@ -14,7 +14,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .config import Config
 from .google import Denied, access, finish, random_id, start
-from .sync import Unavailable, synchronize
+from .sync import Unavailable, synchronize, list_folder
+from .program import read_plan, year_index, create_folder
+from .logframe import read_logframe
 from .workbook import Invalid
 from .upload import UploadInvalid, UploadUnknown, create_document, filename, verify_content
 
@@ -31,6 +33,7 @@ def create_app(config=None, transport=None):
     cookie_options=dict(httponly=True,secure=cfg.secure,samesite="lax",path="/")
     throttle=asyncio.Semaphore(3)
     upload_slots=asyncio.Semaphore(2)
+    program_write_lock=asyncio.Lock()
 
     def purge():
         for store in (flows,sessions):
@@ -228,6 +231,84 @@ def create_app(config=None, transport=None):
             except (UploadUnknown,httpx.HTTPError,TimeoutError,OSError,KeyError,ValueError):
                 session["last"]=0
                 raise HTTPException(503,"Hasil unggahan belum dapat dikonfirmasi. Periksa Google Drive sebelum mengulang.") from None
+
+    async def program_target(request, year, key, session):
+        if year not in ("1","2","3","4") or len(key)>250:
+            raise HTTPException(404,"Folder tidak ditemukan.")
+        plan=await asyncio.to_thread(read_plan,cfg.program_plan_path)
+        logframe=await asyncio.to_thread(read_logframe,cfg.logframe_path) if cfg.logframe_path else None
+        auth={"Authorization":"Bearer "+await access(app.state.http,cfg,session)}
+        index=await year_index(app.state.http,auth,plan,logframe,year,cfg.upload_enabled)
+        matches=[x for x in index["entries"]+index["choices"] if x["key"]==key]
+        if len(matches)!=1 or index["error"]:
+            raise HTTPException(404,"Folder belum dipetakan atau tidak dapat diperiksa.")
+        return auth,plan,index,matches[0]
+
+    @app.api_route("/api/program/{year}/{key}",methods=["GET","POST"])
+    @app.post("/api/program/{year}/{key}/documents")
+    async def program_folder(year:str,key:str,request:Request):
+        purge()
+        s_key=request.cookies.get(sid)
+        session=sessions.get(s_key)
+        if local or not session:
+            raise HTTPException(401,"Masuk dengan Google.")
+        write=request.method=="POST"
+        if write and not cfg.upload_enabled:
+            raise HTTPException(403,"Pembuatan folder dan upload belum diaktifkan.")
+        upload=request.url.path.endswith("/documents")
+        async with session["lock"],program_write_lock,asyncio.timeout(180):
+            if sessions.get(s_key) is not session or session["expires"]<=time.time():
+                raise HTTPException(401,"Masuk kembali.")
+            try:
+                auth,plan,index,entry=await program_target(request,year,key,session)
+                if entry["state"]=="duplicate":
+                    raise HTTPException(409,"Ada dua folder bernama sama; rapikan pemetaan di Drive.")
+                folder=entry["folder"]
+                if not folder:
+                    if not write or upload or not index["canCreate"] or entry["state"]!="missing":
+                        raise HTTPException(403,"Folder belum tersedia atau izin tidak mencukupi.")
+                    session["last"]=0
+                    item=await create_folder(app.state.http,auth,plan["roots"][year],entry["name"])
+                    return JSONResponse({"folder":item,"message":"Folder berhasil dibuat."},status_code=201)
+                if write and not upload:
+                    return {"folder":folder,"message":"Folder sudah tersedia; tidak dibuat ulang."}
+                doc=await list_folder(app.state.http,auth,{"id":folder["id"]},cfg.upload_enabled)
+                if not upload:
+                    return doc
+                if not doc["canUpload"]:
+                    raise HTTPException(403,"Akun tidak memiliki izin upload.")
+                if request.headers.get("content-type")!="application/octet-stream":
+                    raise HTTPException(415,"Gunakan pengiriman berkas biner.")
+                name=filename(request.headers.get("x-waves-filename",""))
+                if any(item["name"]==name for item in doc["files"]+doc["folders"]):
+                    raise HTTPException(409,"Nama sudah tersedia dalam folder.")
+                declared=request.headers.get("content-length")
+                if declared is not None and not 0<int(declared)<=cfg.upload_max_bytes:
+                    raise HTTPException(413,"Ukuran berkas tidak valid.")
+                payload=bytearray()
+                async for chunk in request.stream():
+                    if len(payload)+len(chunk)>cfg.upload_max_bytes:
+                        raise HTTPException(413,"Ukuran berkas melampaui batas.")
+                    payload.extend(chunk)
+                if not payload:
+                    raise HTTPException(400,"Berkas kosong.")
+                content=bytes(payload)
+                mime=verify_content(name,content)
+                if sessions.get(s_key) is not session or session["expires"]<=time.time():
+                    raise HTTPException(401,"Masuk kembali.")
+                session["last"]=0
+                file=await create_document(app.state.http,auth,folder["id"],name,mime,content)
+                return JSONResponse({"file":file,"message":"Dokumen berhasil disimpan di Google Drive."},status_code=201)
+            except UploadInvalid as exc:
+                raise HTTPException(415,str(exc)) from None
+            except Denied:
+                sessions.pop(s_key,None)
+                raise HTTPException(401,"Akses Google berakhir.") from None
+            except Unavailable:
+                raise HTTPException(403,"Periksa izin Drive.") from None
+            except (UploadUnknown,httpx.HTTPError,TimeoutError,OSError,KeyError,ValueError):
+                session["last"]=0
+                raise HTTPException(503,"Operasi belum dikonfirmasi. Periksa Drive sebelum mengulang.") from None
 
     app.mount("/",StaticFiles(directory=WEB,html=True),name="web")
     return app

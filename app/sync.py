@@ -68,6 +68,7 @@ async def list_folder(http, auth, spec, upload_enabled=False):
     if meta.get("driveId"):
         params.update(corpora="drive",driveId=meta["driveId"])
     files=[]
+    folders=[]
     for _page in range(10):
         response=await http.get(DRIVE,headers=auth,params=params)
         ok(response)
@@ -75,7 +76,9 @@ async def list_folder(http, auth, spec, upload_enabled=False):
         if page.get("incompleteSearch"):
             raise Unavailable()
         for item in page.get("files",[]):
-            if item["mimeType"] not in (FOLDER,SHORTCUT):
+            if item["mimeType"] == FOLDER:
+                folders.append({**item,"url":"https://drive.google.com/drive/folders/"+item["id"]})
+            elif item["mimeType"] != SHORTCUT:
                 files.append({**item,"url":"https://drive.google.com/open?id="+item["id"]})
         if not page.get("nextPageToken"):
             break
@@ -84,7 +87,7 @@ async def list_folder(http, auth, spec, upload_enabled=False):
         raise Unavailable()
     required=spec.get("required",[])
     names={x["name"] for x in files}
-    return dict(files=sorted(files,key=lambda x:(x["name"],x["id"])),required=required,
+    return dict(folders=sorted(folders,key=lambda x:(x["name"],x["id"])),files=sorted(files,key=lambda x:(x["name"],x["id"])),required=required,
                 missing=[x for x in required if x not in names],
                 url="https://drive.google.com/drive/folders/"+key,
                 canUpload=upload_enabled and meta.get("capabilities",{}).get("canAddChildren") is True)
@@ -135,7 +138,10 @@ def read_local(path):
 
 
 async def synchronize(http, cfg, session):
+    from .logframe import read_logframe
+    from .program import read_plan, year_index
     previous=session.get("result")
+    auth=None
     docs={}
     if cfg.mode=="local":
         stat=cfg.path.stat()
@@ -155,7 +161,10 @@ async def synchronize(http, cfg, session):
             buf=await download(http,auth,cfg,meta)
             book=await asyncio.to_thread(parse,buf)
         docs=await documents(http,auth,cfg,book)
-    digest=hashlib.sha256(json.dumps(docs,sort_keys=True).encode()).hexdigest()
+    logframe=await asyncio.to_thread(read_logframe,cfg.logframe_path) if cfg.logframe_path else None
+    plan=await asyncio.to_thread(read_plan,cfg.program_plan_path)
+    program_docs=await asyncio.gather(*(year_index(http,auth,plan,logframe,str(y),cfg.upload_enabled) for y in range(1,5))) if cfg.program_plan_path else []
+    digest=hashlib.sha256(json.dumps([docs,logframe,program_docs],sort_keys=True).encode()).hexdigest()
     partial=any(d.get("error") for d in docs.values())
     changes=diff(previous,book,docs)
     if partial:
@@ -163,6 +172,6 @@ async def synchronize(http, cfg, session):
     result={**book, "filename":filename, "mode":cfg.mode,"email":session.get("email"),
             "synced":datetime.now(timezone.utc).isoformat(),"years":cfg.years,
             "interval":cfg.interval,"documents":docs,"docDigest":digest,"partial":partial,
-            "changes":changes,"upload":{"enabled":cfg.upload_enabled,"maxBytes":cfg.upload_max_bytes}}
+            "changes":changes,"logframe":logframe,"programDocuments":dict(zip(("1","2","3","4"),program_docs)),"upload":{"enabled":cfg.upload_enabled,"maxBytes":cfg.upload_max_bytes}}
     session.update(revision=revision,result=result,last=time.monotonic())
     return result

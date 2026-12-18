@@ -11,3 +11,6 @@
 !web/model.js
 !web/icons.js
 !requirements.txt
+
+!web/*.svg
+!web/program.js
