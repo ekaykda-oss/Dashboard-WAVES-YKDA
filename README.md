@@ -11,3 +11,8 @@ Upgrade: manual percentage picker now offers 0–100% in 10-point increments; hi
 ## Google Apps Script — upload dari website tanpa Render
 
 The upload screen is implemented in upload.html for the 9+13 registered activity folders. The production endpoint in upload-config.js must be set to the Google Apps Script Web App URL after the owner deploys it; before activation, fields that send data stay disabled. The dashboard sends only to the verified Google URL and does not store the code or files in localStorage. Confirmation is returned by Google. See [owner setup](https://github.com/ekaykda-oss/Dashboard-WAVES-YKDA/blob/main/docs/GOOGLE_APPS_SCRIPT_UPLOAD.md). The preview's logframe and manual-progress storage remain separate from this upload service.
+
+
+## Annual activity planning and integrated calendar
+
+Open Tahun 1–4 and choose **Tambah program / aktivitas** or **Atur jadwal** for an existing entry. Schedules and custom activities use localStorage, kept separate from the example tracker. The main calendar aggregates all four programme years and Gantt uses the same activity progress key (year + activity identifier). New entries persist on the same browser after reload; other browsers/devices do not receive them. Date ranges in the example workbook are illustrative and do not constrain manually assigned programme years. Use the authenticated main-branch backend for shared private progress. This update does not activate Google upload or create Drive folders.
