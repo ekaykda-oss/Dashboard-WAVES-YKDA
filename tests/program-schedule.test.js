@@ -40,3 +40,21 @@ test('year list, calendar and Gantt render exactly the same saved progress, incl
  assert.match(vm.runInContext("programGantt('')",c),/width:80%/);
  assert.match(vm.runInContext("programCalendar('')",c),/80%/);
 });
+
+test('monthly agenda includes multi-day events once, supports start/end filters, and validates dates',()=>{
+ const items=[
+  {key:'cross',name:'Cross-month',year:'1',schedule:{value:{start:'2027-01-30',end:'2027-02-02'}}},
+  {key:'single',name:'Single day',year:'3',schedule:{value:{start:'2027-02-15',end:'2027-02-15'}}},
+  {key:'next',name:'Next month',year:'4',schedule:{value:{start:'2027-03-01',end:'2027-03-01'}}},
+  {key:'none',name:'Unscheduled',year:'2'}
+ ];
+ const keys=mode=>plain(S.onMonth(items,'2027-02-01','2027-03-01',mode).map(e=>e.key));
+ assert.deepEqual(keys('span'),['cross','single']);
+ assert.deepEqual(keys('start'),['single']);
+ assert.deepEqual(keys('end'),['cross','single']);
+ assert.equal(S.validRange('',''),true);
+ assert.equal(S.validRange('2028-02-29','2028-02-29'),true);
+ for(const [a,b] of [['2027-02-29','2027-03-01'],['2027-02-30','2027-03-01'],['2027-02-01',''],['2027-02-02','2027-02-01'],['2101-01-01','2101-01-02']]){
+  assert.equal(S.validRange(a,b),false);
+ }
+});
