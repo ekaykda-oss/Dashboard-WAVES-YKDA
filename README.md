@@ -108,3 +108,7 @@ Setiap folder aktivitas yang terdaftar menampilkan target, realisasi, status dan
 - Hanya akun owner yang ditentukan dapat mengaktifkan sesi Drive utama, setelah login dan memverifikasi akses workbook dan root. Koneksi berlangsung maksimum delapan jam atau hingga logout, disconnect, restart/revokasi. Owner dapat menutup browser, tetapi sesi server harus tetap aktif. Untuk operasi 24/7 perlu desain penyimpanan grant persisten yang disetujui dan diaudit; versi ini sengaja tidak menyimpan refresh token ke disk.
 - Root Drive utama dikonfigurasi privat. Folder tahun kosong akan terdeteksi jika dibuat sebagai anak langsung bernama persis `Tahun 1` … `Tahun 4` (atau `Year 1` … `Year 4`), tanpa duplikasi alias. Owner membuat folder aktivitas terdaftar sebelum tim mengirim. Tidak ada folder, file, atau izin yang dibuat otomatis oleh koneksi. Riwayat/progres aktual hanya pada database privat.
 - [Panduan aktivasi lengkap](docs/TEAM_UPLOAD.md).
+
+## Pilihan upload tanpa server tambahan (Google Apps Script)
+
+Jika hanya ingin menerima berkas langsung ke Drive pemilik dari GitHub Pages dengan kode akses bersama, gunakan [panduan Google Apps Script](docs/GOOGLE_APPS_SCRIPT_UPLOAD.md). Ini jalur terpisah dari server FastAPI: form di Pages, validasi dan penyimpanan di Google. Tidak perlu Render, tetapi pemilik wajib menerbitkan Web App dan menyetujui otorisasi terlebih dahulu. Private Script Properties tidak dipublikasikan.
