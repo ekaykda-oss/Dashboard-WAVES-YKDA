@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#194A53">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action https://script.google.com https://script.googleusercontent.com; base-uri 'none'; object-src 'none'">
+<title>Upload dokumen · WAVES</title>
+<link rel="icon" href="ykda-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="upload.css?v=1">
+<script src="upload-config.js?v=1" defer></script>
+<script src="upload.js?v=1" defer></script>
+</head>
+<body>
+<header><a href="./" class="brand"><img src="ykda-mark.svg" alt="YKDA"><span><strong>WAVES</strong><small>Monitoring</small></span></a><a href="./" class="back">← Dashboard</a></header>
+<main>
+  <section class="intro"><span class="eyebrow">DOKUMEN PROGRAM</span><h1>Upload dokumen</h1><p>Masukkan kode akses tim, pilih aktivitas dan kirim dokumen langsung ke Google Drive utama WAVES.</p></section>
+  <div id="connection" class="connection" role="status">Memeriksa konfigurasi upload…</div>
+  <section class="card">
+    <form id="uploadForm" method="post" enctype="application/x-www-form-urlencoded" autocomplete="off">
+      <label for="activity">Aktivitas tujuan</label>
+      <select name="activity" id="activity" required disabled><option value="">Memuat aktivitas…</option></select>
+      <p id="destination" class="hint" aria-live="polite">Pilih tahun dan aktivitas sesuai dokumen.</p>
+      <label for="code">Kode akses upload <span aria-hidden="true">*</span></label>
+      <input type="password" name="access" id="code" maxlength="128" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="Masukkan kode dari admin WAVES" required disabled>
+      <label for="file">Dokumen <span aria-hidden="true">*</span></label>
+      <input type="file" id="file" accept=".pdf,.docx,.xlsx,.pptx,.csv,.txt,.jpg,.jpeg,.png,.webp" required disabled>
+      <p class="hint">Satu file per pengiriman · Maksimal 10 MiB · PDF, Word, Excel, PowerPoint, CSV, TXT, JPG, PNG, WEBP.</p>
+      <input type="hidden" name="filename" id="filename">
+      <input type="hidden" name="payload" id="payload">
+      <button id="submit" type="submit" disabled>Upload ke Google Drive</button>
+      <p id="feedback" role="alert" class="feedback"></p>
+    </form>
+  </section>
+  <section class="information"><h2>Pengiriman dokumen</h2><ul><li>Anda tidak perlu mempunyai izin Google Drive.</li><li>Kode dan dokumen dikirim melalui HTTPS; tidak disimpan di browser atau GitHub.</li><li>Hasil dikonfirmasi pada halaman penerimaan Google. Jika hasil tidak pasti, hubungi admin sebelum mengulang.</li><li>Upload tidak mengubah persentase realisasi aktivitas.</li></ul></section>
+</main>
+</body>
+</html>

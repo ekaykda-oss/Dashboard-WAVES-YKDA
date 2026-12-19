@@ -42,7 +42,7 @@ function ocean(){
 function sidebar(){
  return '<aside>'+logo+'<div class="navlabel">MENU UTAMA</div><nav>'+
  Object.keys(tags).filter(k=>k!=='db').map(k=>btn('nav:'+k,icon(k,20)+tags[k],page===k?'active':'')).join('')+
- '</nav><div class="divider"></div><div class="navlabel">TAHUN PROGRAM</div><nav>'+
+ btn('teamPreview',icon('upload',20)+'Upload dokumen','')+'</nav><div class="divider"></div><div class="navlabel">TAHUN PROGRAM</div><nav>'+
  [1,2,3,4].map(y=>btn('year:'+y,icon('folder')+'Tahun '+y+'<span class="tail">'+icon('right',16)+'</span>',year==y?'active':'')).join('')+
  '</nav><div class="sidebottom">'+ocean()+btn('nav:db',icon('db')+tags.db,page==='db'?'active':'')+'</div></aside><div data-action="menu" class="shade"></div>';
 }
@@ -67,7 +67,7 @@ function render(){
  const chapters={home:summary,list:activities,calendar:calendarView,gantt:ganttView,chart:analytics,folder:documents,db:sources};
  const chips=filters.map(([k,v])=>btn('remove:'+k,esc(fields[k]+' • '+(k==='status'?STATUS[v]:k==='deadline'?deadlineLabels[v]:k==='month'?monthText(v):k==='group'?'D'+v:v))+icon('close',14),'chip')).join('');
  const controls=page==='db'?syncControl():btn('filters',icon('filter',17)+'Filter'+(filters.length?' ('+filters.length+')':''),'border')+btn('export',icon('download',18)+'Ekspor CSV','primary');
- $('#main').innerHTML='<div class="demo-notice" role="note"><strong>'+icon('info',19)+' PRATINJAU PUBLIK</strong><span>Data tracker dan indikator menggunakan simulasi; progres aktivitas manual hanya tersimpan pada browser ini. Nama folder Tahun 1 dan Tahun 2 mengikuti panduan asli. Google Drive belum terhubung.</span></div><div class="intro"><div><h1>'+titles[page]+'</h1><p>'+subtitle+(data.mode==='drive'?' <i>·</i> <span id="last">Sinkron '+esc(stamp(data.synced))+'</span>':'')+'</p></div><div class="actions">'+controls+'</div></div>'+
+ $('#main').innerHTML='<div class="demo-notice" role="note"><strong>'+icon('info',19)+' PRATINJAU PUBLIK</strong><span>Data tracker dan indikator menggunakan simulasi; progres aktivitas manual hanya tersimpan pada browser ini. Nama folder Tahun 1 dan Tahun 2 mengikuti panduan asli. Upload dokumen menggunakan layanan Google terpisah; progres tetap lokal.</span></div><div class="intro"><div><h1>'+titles[page]+'</h1><p>'+subtitle+(data.mode==='drive'?' <i>·</i> <span id="last">Sinkron '+esc(stamp(data.synced))+'</span>':'')+'</p></div><div class="actions">'+controls+'</div></div>'+
  ((filters.length||year)&&page!=='db'?'<div class="chips">'+(year?btn('reset',yearLabel()+icon('close',14),'chip'):'')+(year&&tempYears[year]?btn('editYear','Ubah periode','text'):'')+chips+btn('reset','Hapus filter','text')+'</div>':'')+
  (year&&!range&&page!=='db'&&page!=='folder'&&!(page==='list'&&tab==='framework'&&data.logframe)&&page!=='home'?panel('Tahun '+year,yearForm()):chapters[page]());
  document.title=titles[page]+' · DEMO WAVES';
@@ -227,10 +227,11 @@ function syncControl(){
  return badge('Mode pratinjau','s2');
 }
 function previewTeamControl(){
- return panel('Google Drive utama & unggahan tim','<div class="pad"><p>Backend privat belum dihosting. Hubungkan akun Google utama pada server HTTPS agar tim dapat mengunggah dengan kode akses, tanpa izin baca folder.</p>'+btn('teamPreview','Lihat menu upload tim','border')+'</div>');
+ const configured=typeof WAVES_UPLOAD_ENDPOINT==='string'&&!!WAVES_UPLOAD_ENDPOINT;
+ return panel('Google Drive utama & unggahan tim','<div class="pad"><p>'+ (configured?'Unggah dokumen melalui formulir WAVES menggunakan kode akses. Google mengonfirmasi hasil pengiriman.':'Formulir upload sudah tersedia; aktivasi Google Apps Script oleh pemilik Drive masih diperlukan. Tidak memerlukan Render atau server tambahan.')+'</p>'+btn('teamPreview',icon('upload',18)+'Upload dokumen','primary')+'</div>');
 }
-function previewUpload(title){
- return '<div class="upload-card"><div class="upload-heading">'+icon('upload',21)+'<div><strong>Upload dokumen</strong><p>'+esc(title)+'</p></div></div><label class="upload-label">Kode akses upload<input type="password" disabled placeholder="Kode dari admin WAVES" aria-label="Kode akses upload"></label><label class="upload-label">Pilih dokumen<input type="file" disabled></label><button class="border" type="button" disabled>Upload ke Google Drive</button><p class="upload-help">Pratinjau: unggahan dinonaktifkan sampai backend HTTPS dan akun utama terhubung. Jangan masukkan kode atau data sensitif di sini.</p></div>';
+function previewUpload(title,y,key){
+ return '<div class="upload-card"><div class="upload-heading">'+icon('upload',21)+'<div><strong>Upload dokumen</strong><p>'+esc(title)+'</p></div></div>'+btn(y&&key?'upload:'+y+':'+key:'teamPreview',icon('upload',17)+'Pilih file dan masukkan kode','primary')+'<p class="upload-help">Satu file per pengiriman, maksimum 10 MiB. Kode wajib; dokumen tidak tersedia untuk dibaca oleh pengunggah.</p></div>';
 }
 function docBody(g){
  return previewUpload(g.code+' · '+g.title)+empty('Tidak ada dokumen asli di pratinjau publik.');
@@ -330,7 +331,7 @@ function handle(action){
  if(a==='filters')return filters();
  if(a==='export')return exportCSV();
  if(a==='partners')return openDrawer('Pembagian tugas','<p>Setiap tugas dihitung sekali menurut label mitra pemantauan dari sumber, termasuk label gabungan.</p>');
- if(a==='account')return openDrawer('Akun dan sumber','<h3>'+esc(account())+'</h3><p>'+esc(data.filename)+'</p><p>'+(data.synced?'Sinkronisasi terakhir '+stamp(data.synced):'Pratinjau publik tanpa data asli. Integrasi Google tersedia pada aplikasi backend.')+'</p><div class="actions wrap">'+btn('nav:db','Sumber & validasi','border')+(data.mode==='drive'?btn('logout','Keluar','primary'):'')+'</div>');
+ if(a==='account')return openDrawer('Akun dan sumber','<h3>'+esc(account())+'</h3><p>'+esc(data.filename)+'</p><p>'+(data.synced?'Sinkronisasi terakhir '+stamp(data.synced):'Pratinjau publik tanpa data asli. Menu upload tersedia melalui Google Apps Script setelah aktivasi pemilik.')+'</p><div class="actions wrap">'+btn('nav:db','Sumber & validasi','border')+(data.mode==='drive'?btn('logout','Keluar','primary'):'')+'</div>');
  if(a==='method')return showInfo();
  if(a==='alerts'||a==='attention'){
   const arr=a==='alerts'?all:rows;
@@ -340,7 +341,8 @@ function handle(action){
  if(a==='editYear')return openDrawer(yearLabel(),yearForm());
  if(a==='annual'){year=b;f={};tab=data.logframe?'framework':'tree';return navigate('list')}
  if(a==='yearDocs'){year=b;f={};return navigate('folder')}
- if(a==='teamPreview')return openDrawer('Portal upload tim',previewUpload('Pilih aktivitas yang telah dipetakan pada server privat.'));
+ if(a==='teamPreview'){location.href='upload.html';return;}
+ if(a==='upload'){location.href='upload.html?activity='+encodeURIComponent(b+':'+c);return;}
  if(a==='manualEdit')return manualEditor(b,c);
  if(a==='manualReset')return manualReset(b,c);
  if(a==='programDemo'){
@@ -350,7 +352,7 @@ function handle(action){
   return openDrawer(entry.name,'<p><strong>Tahun '+esc(b)+'</strong> · Outcome '+esc(entry.outcome)+' · Aktivitas '+esc(entry.code)+'</p>'+
    (objective?'<div class="program-objective"><b>Specific Objective '+esc(entry.outcome)+'</b><p>'+esc(objective)+'</p></div>':'')+
    (metadata?'<h3>Uraian aktivitas</h3><p>'+esc(metadata.activityTitle)+'</p>':'')+(note?'<p>'+esc(note)+'</p>':'')+
-   manualCard(b,entry)+'<p>'+(entry.reference==='user-list'?'Nama folder mengikuti daftar Tahun '+esc(b)+' yang diberikan. Isi folder belum diverifikasi.':'Nama folder ilustratif.')+'</p>'+empty('Dokumen belum ditampilkan. Hubungkan backend privat dan Google Drive untuk melihat isi folder.')+previewUpload(entry.name));
+   manualCard(b,entry)+'<p>'+(entry.reference==='user-list'?'Nama folder mengikuti daftar Tahun '+esc(b)+' yang diberikan. Isi folder belum diverifikasi.':'Nama folder ilustratif.')+'</p>'+empty('Daftar isi Drive tidak ditampilkan kepada tim upload.')+previewUpload(entry.name,b,c));
  }
  if(a==='programOpen')return openProgramFolder(b,c);
  if(a==='programCreate')return createProgramFolder(b,c);
