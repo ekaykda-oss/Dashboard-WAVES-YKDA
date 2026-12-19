@@ -24,5 +24,13 @@ test('local persistence isolates duplicate codes and years, revision conflict an
  assert.throws(()=>P.writeLocal(storage,1,'baseline',percent(100),0));
  const reset=P.writeLocal(storage,1,'baseline',null,1);assert.equal(reset.revision,2);
  assert.equal(P.readLocal(storage,1,'baseline').value,null);
- assert.equal(P.eligible(3,{key:'baseline'}),false);
+ assert.equal(P.eligible(3,{key:'baseline'}),true);assert.equal(P.eligible(3,{key:'baseline',optional:true}),false);
+});
+
+test('ten-point entry, legacy data safe, equal activity weights and missing distinguished',()=>{
+ assert.throws(()=>P.validate(percent(95),true));
+ assert.equal(P.validate(percent(95)).actual,95);
+ assert.deepEqual(P.summarize([{value:percent(20)},{value:quantity(10,12)},{value:null},{error:true}]),{count:4,reported:2,reached:1,missing:1,errors:1,sum:1.2,mean:.6,coverage:.5});
+ assert.equal(P.summarize([{value:percent(0)}]).mean,0);
+ assert.equal(P.summarize([{value:null}]).mean,null);
 });

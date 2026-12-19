@@ -83,11 +83,13 @@ function kpi(action,title,value,sub,ic,color){
 function summary(){
  const stats=aggregate(rows),dates=rows.filter(t=>t.end).length,review=rows.filter(t=>checkDue(t,now)).length,late=rows.filter(t=>overdue(t,now)).length;
  const hero=btn('nav:chart',ocean()+'<span class="khead">'+icon('target',21)+'Capaian tercatat '+icon('info',16)+'</span><span class="heroValues"><strong class="big">'+percent(stats.progress)+'</strong><span>Target 100%</span></span>'+meter(stats.progress)+'<span class="kfoot">'+stats.reported+' dari '+rows.length+' tugas dilaporkan</span>','panel kpi hero');
- return (data.logframe?annualOverview():'')+'<div class="metrics">'+hero+
+ const tracker=(data.logframe?annualOverview():'')+'<div class="metrics">'+hero+
  kpi('tree','Total aktivitas',stats.count,unique(rows.map(t=>t.outcome)).length+' outcome &nbsp;·&nbsp; '+unique(rows.map(t=>t.output)).length+' output','layers','violet')+
  kpi('due:planned','Tugas bertenggat',dates+'<em> / '+rows.length+'</em>',(rows.length-dates)+' tanpa tanggal akhir','calendar','mint')+
  kpi('attention','Perlu perhatian',review+late,review+' perlu konfirmasi · '+late+' terlambat','clock','amber')+'</div>'+
  '<div class="charts">'+barChart()+donut()+'</div>'+upcoming();
+ const structured=Object.keys(data.programDocuments||{}).length>0;
+ return structured?manualOverview()+teamControl()+'<details class="tracker-section"><summary>Data tracker Excel &amp; logframe'+(data.mode==='demo'?' · simulasi':' · sumber resmi terpisah')+'</summary>'+tracker+'</details>':tracker;
 }
 function barChart(){
  const periods=unique(all.map(dueMonth).filter(Boolean)).sort();
@@ -225,12 +227,25 @@ function analytics(){
 function syncControl(){
  return btn('sync',icon('sync',16)+(pending?'Memeriksa…':'Sinkronkan'),'border');
 }
+function teamControl(){
+ const t=data.teamUpload||{};
+ return panel('Google Drive utama & unggahan tim','<div class="pad"><p>'+ (t.connected?'Koneksi pemilik aktif. Tim dapat mengunggah melalui portal dengan kode akses.':t.enabled?'Koneksi pemilik belum aktif. Pemilik perlu mengaktifkan sesi Google.':'Unggahan tim belum dikonfigurasi pada server.')+'</p><div class="actions wrap">'+(t.canConnect?btn(t.connected?'teamDisconnect':'teamConnect',t.connected?'Putuskan akses tim':'Hubungkan Drive utama','border'):'')+'<a class="border" href="/team.html">Portal upload tim</a></div><p class="desc">Portal tidak memberikan akses baca Drive. Kode akses dimasukkan saat unggah, bukan password akun Google.</p></div>');
+}
+async function teamConnection(connect){
+ if(pending||uploading)return;
+ pending=true;
+ try{
+  const res=await fetch('/api/team/'+(connect?'connect':'disconnect'),{method:'POST',headers:{'X-Waves':'1'},cache:'no-store'});
+  const result=await res.json();if(!res.ok)throw Error(result.detail||'Koneksi belum berhasil.');
+  data.teamUpload=result;render();notify(connect?'Koneksi Drive utama aktif untuk sesi ini.':'Akses tim diputus.');
+ }catch(e){notify(e.message)}finally{pending=false}
+}
 const uploadExtensions='.pdf,.docx,.xlsx,.pptx,.csv,.txt,.jpg,.jpeg,.png,.webp';
 function uploadCard(g,doc,program=false){
  const max=data.upload?.maxBytes||0, enabled=data.mode==='drive'&&data.upload?.enabled&&doc?.canUpload;
  const note=!data.upload?.enabled?'Aktif setelah admin mengaktifkan upload server.':!doc||doc.error?'Folder belum terpetakan atau akses belum tersedia.':'Akun ini tidak memiliki izin menambah berkas.';
  return '<div class="upload-card"><div class="upload-heading">'+icon('upload',21)+'<div><strong>Upload dokumen</strong><p>Dokumen disimpan langsung ke folder Drive aktivitas ini.</p></div></div>'+
- (enabled?'<form class="upload-form" data-upload-activity="'+attr(g.id)+'" data-program="'+(program?'yes':'no')+'"><label class="upload-label">Pilih dokumen <input type="file" name="files" multiple required accept="'+uploadExtensions+'" aria-label="Pilih dokumen aktivitas '+attr(g.code)+'"></label><p class="upload-help">PDF, Word, Excel, PowerPoint, CSV, TXT, JPG, PNG, WEBP · maksimum '+Math.round(max/1048576)+' MiB per berkas · hingga 10 berkas sekali pilih.</p><button type="submit" class="primary">'+icon('upload',17)+'Upload ke Google Drive</button><progress class="upload-progress" max="100" value="0" hidden aria-label="Kemajuan pengiriman"></progress><div class="upload-status" role="status" aria-live="polite"></div></form>':
+ (enabled?'<form class="upload-form" data-upload-activity="'+attr(g.id)+'" data-program="'+(program?'yes':'no')+'"><label class="upload-label">Kode akses upload<input name="uploadCode" type="password" required minlength="24" maxlength="128" autocomplete="off" placeholder="Kode dari admin WAVES"></label><label class="upload-label">Pilih dokumen <input type="file" name="files" multiple required accept="'+uploadExtensions+'" aria-label="Pilih dokumen aktivitas '+attr(g.code)+'"></label><p class="upload-help">PDF, Word, Excel, PowerPoint, CSV, TXT, JPG, PNG, WEBP · maksimum '+Math.round(max/1048576)+' MiB per berkas · hingga 10 berkas sekali pilih.</p><button type="submit" class="primary">'+icon('upload',17)+'Upload ke Google Drive</button><progress class="upload-progress" max="100" value="0" hidden aria-label="Kemajuan pengiriman"></progress><div class="upload-status" role="status" aria-live="polite"></div></form>':
  '<button type="button" class="border" disabled>'+icon('upload',16)+'Upload ke Google Drive</button><p class="upload-help">'+esc(note)+'</p>')+'</div>';
 }
 function docBody(g){
@@ -240,7 +255,7 @@ function docBody(g){
  return '<div class="pad">'+link(doc.url,'Buka folder Google Drive')+'<p>'+(!doc.required.length?'Daftar persyaratan belum ditentukan.':doc.missing.length?'Belum ditemukan sesuai nama persis — '+esc(doc.missing.join(', ')):'Semua nama berkas yang disyaratkan ditemukan. Isi belum diverifikasi.')+'</p></div>'+
  uploadCard(g,doc)+(doc.files.length?table(['Nama','Terakhir diubah'],doc.files.map(x=>'<tr><td>'+link(x.url,x.name)+'</td><td>'+stamp(x.modifiedTime)+'</td></tr>').join('')):empty('Tidak ada berkas yang terlihat.'));
 }
-function sendDocument(id,file,digest,onProgress,program=false){
+function sendDocument(id,file,digest,onProgress,program=false,code=''){
  return new Promise((resolve,reject)=>{
   const xhr=new XMLHttpRequest();
   xhr.open('POST',program?'/api/program/'+id.split(':').map(encodeURIComponent).join('/')+'/documents':'/api/activities/'+encodeURIComponent(id)+'/documents');
@@ -248,6 +263,7 @@ function sendDocument(id,file,digest,onProgress,program=false){
   xhr.responseType='json';
   xhr.setRequestHeader('Content-Type','application/octet-stream');
   xhr.setRequestHeader('X-Waves','1');
+  xhr.setRequestHeader('X-Waves-Upload-Code',code);
   xhr.setRequestHeader('X-Waves-Filename',encodeURIComponent(file.name.normalize('NFC')));
   xhr.setRequestHeader('X-Waves-Source',digest);
   xhr.upload.onprogress=e=>{if(e.lengthComputable)onProgress(Math.round(100*e.loaded/e.total))};
@@ -259,8 +275,10 @@ function sendDocument(id,file,digest,onProgress,program=false){
 async function uploadSelected(form){
  if(uploading||pending){notify('Tunggu proses sebelumnya.');return}
  const files=Array.from(form.elements.files.files),max=data.upload?.maxBytes||0,id=form.dataset.uploadActivity,digest=data.digest;
+ const code=form.elements.uploadCode.value;
  const status=form.querySelector('.upload-status'),bar=form.querySelector('.upload-progress'),submit=form.querySelector('button[type=submit]');
  const describe=x=>{status.textContent=x};
+ if(!/^[A-Za-z0-9_-]{24,128}$/.test(code)){describe('Masukkan kode akses upload dari admin.');return}
  if(!files.length||files.length>10){describe('Pilih 1 hingga 10 berkas.');return}
  const allowed=uploadExtensions.split(',');
  for(const file of files){
@@ -268,7 +286,7 @@ async function uploadSelected(form){
    describe('Tidak sesuai format atau ukuran: '+file.name);return;
   }
  }
- uploading=true;submit.disabled=true;form.elements.files.disabled=true;bar.hidden=false;
+ uploading=true;submit.disabled=true;form.elements.uploadCode.disabled=true;form.elements.files.disabled=true;bar.hidden=false;
  const sent=[];let failure='';const program=form.dataset.program==='yes';
  try{
   for(const [i,file] of files.entries()){
@@ -278,12 +296,12 @@ async function uploadSelected(form){
     const result=await sendDocument(id,file,digest,pct=>{
      bar.value=pct;
      describe(pct===100?'Menunggu konfirmasi Google Drive · '+file.name:'Mengirim '+(i+1)+'/'+files.length+' · '+pct+'% · '+file.name);
-    },program);
+    },program,code);
     sent.push(result.name);
    }catch(err){failure=file.name+' · '+err.message;break}
   }
  }finally{
-  uploading=false;submit.disabled=false;form.elements.files.disabled=false;bar.hidden=true;
+  uploading=false;submit.disabled=false;form.elements.uploadCode.disabled=false;form.elements.uploadCode.value='';form.elements.files.disabled=false;bar.hidden=true;
  }
  const message=(sent.length?sent.length+' dokumen berhasil disimpan. ':'')+(failure?failure:'Daftar folder sedang diperbarui.');
  describe(message);notify(message);
@@ -291,7 +309,7 @@ async function uploadSelected(form){
 }
 function documents(){
  const structured=data.logframe||Object.keys(data.programDocuments||{}).length;
- return (structured?annualDocuments():'')+panel('Pustaka program','<div class="pad">'+data.links.map(l=>'<p>'+link(l.url,'Tautan sumber')+' · '+esc(l.sheet+'!'+l.cell)+'</p>').join('')+
+ return teamControl()+(structured?annualDocuments():'')+panel('Pustaka program','<div class="pad">'+data.links.map(l=>'<p>'+link(l.url,'Tautan sumber')+' · '+esc(l.sheet+'!'+l.cell)+'</p>').join('')+
  '<p>Keberadaan berkas tidak mengubah capaian. Daftar persyaratan dan izin Drive menentukan berkas yang bisa diperiksa.</p><p>'+esc(data.changes||'Belum ada riwayat perubahan dalam sesi ini.')+'</p></div>',syncControl())+
  (structured?'':panel('Folder aktivitas tracker',unique(rows.map(t=>t.act)).map(g=>'<details data-doc-activity="'+attr(g.id)+'"'+(String(g.id)===String(openDocId)?' open':'')+'><summary>'+esc(g.code+' · '+g.title)+' '+badge(data.documents?.[g.id]?.error?'Periksa akses':data.documents?.[g.id]?data.documents[g.id].files.length+' berkas':'Belum dipetakan')+'</summary>'+docBody(g)+'</details>').join('')||empty('Tidak ada hasil.')));
 }
@@ -396,6 +414,7 @@ function handle(action){
  if(a==='editYear')return openDrawer(yearLabel(),yearForm());
  if(a==='annual'){year=b;f={};tab=data.logframe?'framework':'tree';return navigate('list')}
  if(a==='yearDocs'){year=b;f={};return navigate('folder')}
+ if(a==='teamConnect'||a==='teamDisconnect')return teamConnection(a==='teamConnect');
  if(a==='manualEdit')return manualEditor(b,c);
  if(a==='manualReset')return manualReset(b,c);
  if(a==='programDemo')return openDrawer('Folder aktivitas · pratinjau','<p>Simulasi folder. Tidak ada dokumen nyata atau izin Google di pratinjau publik.</p><button class="border" disabled>Upload ke Google Drive</button>');
@@ -462,7 +481,7 @@ document.addEventListener('keydown',e=>{
 });
 function login(message){
  clearInterval(syncTimer);dialog.close();data=null;all=[];rows=[];f={};year='';dialog.replaceChildren();clearTimeout(noticeTimer);$('#toast').textContent='';
- root.innerHTML='<div class="login"><div>'+logo+'<h1>Pemantauan program</h1><p>'+esc(message)+'</p><a class="primary" href="/auth/login">Masuk dengan Google</a><p>Akses terbatas bagi akun yang terdaftar dan memiliki izin atas berkas program.</p></div></div>';
+ root.innerHTML='<div class="login"><div>'+logo+'<h1>Pemantauan program</h1><p>'+esc(message)+'</p><a class="primary" href="/auth/login">Masuk dengan Google</a><p>Akses terbatas bagi akun yang terdaftar dan memiliki izin atas berkas program.</p><p><a class="primary" href="/team.html">Upload tim dengan kode akses</a></p></div></div>';
 }
 async function logout(){
  try{const res=await fetch('/auth/logout',{method:'POST',headers:{'X-Waves':'1'}});if(!res.ok)throw Error();location.replace('/')}
@@ -478,7 +497,7 @@ async function load(manual=false,afterUpload=false){
    if(res.status===403)return login('Akses berkas ditolak. Periksa izin Drive dan cakupan OAuth.');
    if(!res.ok)throw Error((await res.json()).detail||'Sinkronisasi tidak berhasil.');
    const next=await res.json();
-  const redraw=!data||manual||afterUpload||!!$('#stale')||data.digest!==next.digest||data.docDigest!==next.docDigest||JSON.stringify(data.manualProgress)!==JSON.stringify(next.manualProgress)||now!==jakarta();
+  const redraw=!data||manual||afterUpload||!!$('#stale')||data.digest!==next.digest||data.docDigest!==next.docDigest||JSON.stringify(data.manualProgress)!==JSON.stringify(next.manualProgress)||JSON.stringify(data.teamUpload)!==JSON.stringify(next.teamUpload)||now!==jakarta();
   data=next;lastSync=Date.now();now=jakarta();pending=false;
   if(redraw){all=joinData(data);dialog.close();shell()}
   else if(page==='db'&&!dialog.open&&!document.activeElement.matches('input'))render();

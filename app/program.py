@@ -1,4 +1,5 @@
 """Annual document folders scoped to administrator-approved private Drive roots."""
+import asyncio
 import json
 import re
 import httpx
@@ -35,7 +36,29 @@ def choices(plan,logframe,year):
                     for a in (logframe or {}).get("activities",[]) if a["code"] not in {x["key"] for x in planned}]
     return planned
 
-async def year_index(http,auth,plan,logframe,year,enabled):
+async def resolve_roots(http,auth,plan,main_root):
+    # New program roots are discovered only as uniquely named immediate children.
+    # Never overwrite the private plan or create/move any Google Drive folder implicitly.
+    try:
+        listing=await list_folder(http,auth,{"id":main_root})
+    except (Unavailable,httpx.HTTPError):
+        return {**plan,"roots":{}}
+    from .team_upload import assert_under_root
+    roots={}
+    for year in ("1","2","3","4"):
+        explicit=plan["roots"].get(year)
+        if explicit:
+            try:
+                await assert_under_root(http,auth,explicit,main_root)
+                roots[year]=explicit
+            except (Unavailable,httpx.HTTPError):
+                pass
+        else:
+            matches=[f for f in listing["folders"] if f["name"] in ("Tahun "+year,"Year "+year)]
+            if len(matches)==1:roots[year]=matches[0]["id"]
+    return {**plan,"roots":roots}
+
+async def year_index(http,auth,plan,logframe,year,enabled,include_counts=False):
     root=plan["roots"].get(year)
     planned=choices(plan,logframe,year)
     base={"entries":[],"choices":[],"rootUrl":None,"canCreate":False,"error":False}
@@ -56,6 +79,17 @@ async def year_index(http,auth,plan,logframe,year,enabled):
     for folder in folders:
         if folder["name"] not in names:
             base["entries"].append({"key":"existing-"+folder["id"],"name":folder["name"],"state":"ready","folder":folder})
+    if include_counts:
+        semaphore=asyncio.Semaphore(3)
+        async def count(entry):
+            if entry.get("optional") or entry["state"]!="ready" or entry["key"].startswith("existing-"):return
+            async with semaphore:
+                try:
+                    result=await list_folder(http,auth,{"id":entry["folder"]["id"]})
+                    entry["documentCount"]=len(result["files"])
+                except (Unavailable,httpx.HTTPError):
+                    entry["documentCount"]=None
+        await asyncio.gather(*(count(e) for e in base["entries"]))
     return {**base,"rootUrl":listing["url"],"canCreate":listing["canUpload"]}
 
 async def create_folder(http,auth,parent,name):

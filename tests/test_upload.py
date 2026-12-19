@@ -12,10 +12,13 @@ from app.upload import UPLOAD_URL, filename, verify_content, UploadInvalid
 from test_core import GoogleMock, cfg, HDR
 
 
+TEST_CODE="test_only_synthetic_code_1234567890"
+TEST_HASH=hashlib.sha256(TEST_CODE.encode()).hexdigest()
+
 class UploadMock(GoogleMock):
     def __init__(self):
         super().__init__()
-        self.config=cfg(DOCUMENT_UPLOAD_ENABLED="true",UPLOAD_MAX_MB="1")
+        self.config=cfg(DOCUMENT_UPLOAD_ENABLED="true",UPLOAD_MAX_MB="1",TEAM_UPLOAD_CODE_SHA256=TEST_HASH)
         self.writable=True
         self.created=[]
         self.metadata=None
@@ -75,7 +78,7 @@ class UploadTests(unittest.TestCase):
     def post(self,name="evidence.pdf",body=b"%PDF-1.7\nillustrative",activity=11,**headers):
         return self.client.post(f"/api/activities/{activity}/documents",content=body,
             headers={**HDR,"Content-Type":"application/octet-stream","X-Waves-Filename":quote(name,safe=""),
-                     "X-Waves-Source":getattr(self,"digest","none"),**headers})
+                     "X-Waves-Source":getattr(self,"digest","none"),"X-Waves-Upload-Code":TEST_CODE,**headers})
 
     def test_authenticated_upload_and_refresh(self):
         old=self.authenticate()
@@ -93,6 +96,7 @@ class UploadTests(unittest.TestCase):
     def test_no_session_and_csrf(self):
         self.assertEqual(self.post().status_code,401)
         self.authenticate()
+        self.assertEqual(self.post(**{"X-Waves-Upload-Code":"wrong"}).status_code,403)
         self.assertEqual(self.post(Origin="https://attacker.example").status_code,403)
         self.assertEqual(self.post(activity=99).status_code,404)
         self.assertFalse(self.mock.created)
@@ -125,7 +129,7 @@ class UploadTests(unittest.TestCase):
     def test_readonly_rejects_enabled_upload(self):
         with self.assertRaises(ValueError):
             cfg(DRIVE_SCOPE="drive.readonly",DOCUMENT_UPLOAD_ENABLED="true")
-        self.assertEqual(len(cfg(DRIVE_SCOPE="drive.file+drive.readonly",DOCUMENT_UPLOAD_ENABLED="true").scopes),2)
+        self.assertEqual(len(cfg(DRIVE_SCOPE="drive.file+drive.readonly",DOCUMENT_UPLOAD_ENABLED="true",TEAM_UPLOAD_CODE_SHA256=TEST_HASH).scopes),2)
 
     def test_canonical_names_and_types(self):
         self.assertEqual(filename("Laporan%20A.pdf"),"Laporan A.pdf")

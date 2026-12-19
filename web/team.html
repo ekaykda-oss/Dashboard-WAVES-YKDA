@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WAVES · Upload tim</title>
+<link rel="icon" href="ykda-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=team-portal-2">
+</head>
+<body class="team-page">
+<main class="team-shell">
+<header class="team-header"><img src="ykda-logo.svg" width="50" height="55" alt="YKDA"><div><strong>WAVES</strong><small>Portal upload tim</small></div><a href="/">Dashboard admin</a></header>
+<section class="panel team-panel">
+<h1>Upload dokumen kegiatan</h1>
+<p>Gunakan kode akses dari admin. Tidak perlu login Google atau izin baca folder Drive.</p>
+<form id="access-form"><label for="access-code">Kode akses upload</label><input id="access-code" name="code" type="password" autocomplete="off" minlength="24" maxlength="128" required placeholder="Kode akses dari admin WAVES"><button class="primary" type="submit">Muat daftar aktivitas</button></form>
+<form id="upload-form" hidden>
+<label for="destination">Aktivitas tujuan</label><select id="destination" required></select>
+<label for="team-files">Pilih dokumen (maksimal 10)</label><input id="team-files" name="files" type="file" accept=".pdf,.docx,.xlsx,.pptx,.csv,.txt,.jpg,.jpeg,.png,.webp" multiple required>
+<p id="limit" class="desc"></p>
+<button class="primary" type="submit">Upload ke Google Drive</button>
+<progress id="team-progress" max="100" value="0" hidden aria-label="Kemajuan pengiriman"></progress>
+<button type="button" class="border" id="clear-session">Ganti kode akses / selesai</button>
+</form>
+<p id="team-status" role="status" aria-live="polite"></p>
+<p class="desc">Kode tidak disimpan di browser. Unggahan tidak otomatis mengubah persentase capaian. Jika koneksi terputus, hubungi admin sebelum mengulang.</p>
+</section>
+</main>
+<script src="team.js?v=team-portal-2"></script>
+</body>
+</html>

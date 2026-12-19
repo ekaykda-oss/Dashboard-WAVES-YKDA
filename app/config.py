@@ -32,6 +32,9 @@ class Config:
     program_plan_path: str = ""
     manual_progress_db: Path | None = None
     manual_progress_editors: frozenset = field(default_factory=frozenset, repr=False)
+    upload_code_hash: str = field(default="", repr=False)
+    team_owner: str = field(default="", repr=False)
+    main_root: str = field(default="", repr=False)
 
     @property
     def scopes(self):
@@ -103,5 +106,11 @@ class Config:
         check(not progress_db or (not local and e.get("PROGRAM_PLAN_JSON") and progress_db.parent.is_dir()
               and not progress_db.is_relative_to(web) and progress_db.suffix in (".sqlite", ".sqlite3")), "Periksa lokasi database progres privat dan rencana program.")
         check(not editors or (progress_db and editors <= emails), "Editor progres harus termasuk daftar akun yang diizinkan.")
+        upload_hash=e.get("TEAM_UPLOAD_CODE_SHA256","").strip().lower()
+        owner=e.get("TEAM_UPLOAD_OWNER_EMAIL","").strip().lower()
+        main_root=e.get("PROGRAM_MAIN_ROOT_ID","").strip()
+        check(not upload or (origin.startswith("https://") and re.fullmatch(r"[a-f0-9]{64}",upload_hash)), "Upload membutuhkan HTTPS dan hash kode akses.")
+        check(not main_root or (not local and FILE_ID.fullmatch(main_root) and e.get("PROGRAM_PLAN_JSON")), "Root utama membutuhkan konfigurasi program Drive.")
+        check(not owner or (upload and owner in emails and main_root), "Pemilik unggah tim harus akun Google terdaftar dan root utama ditetapkan.")
         return cls(mode,origin,interval,years,folders,emails,client,secret,book,
-                   scopes,path,upload,upload_mb*1024**2,logframe,e.get("PROGRAM_PLAN_JSON",""),progress_db,editors)
+                   scopes,path,upload,upload_mb*1024**2,logframe,e.get("PROGRAM_PLAN_JSON",""),progress_db,editors,upload_hash,owner,main_root)

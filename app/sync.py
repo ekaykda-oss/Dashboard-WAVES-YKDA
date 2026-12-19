@@ -32,7 +32,7 @@ def ok(response):
 async def info(http, auth, key):
     resp = await http.get(DRIVE+"/"+key, headers=auth,
                           params=dict(supportsAllDrives="true",
-                                      fields="id,name,version,modifiedTime,mimeType,trashed,driveId,capabilities(canDownload,canAddChildren)"))
+                                      fields="id,name,version,modifiedTime,mimeType,trashed,driveId,parents,capabilities(canDownload,canAddChildren)"))
     ok(resp)
     meta = resp.json()
     if meta.get("trashed"):
@@ -139,7 +139,7 @@ def read_local(path):
 
 async def synchronize(http, cfg, session):
     from .logframe import read_logframe
-    from .program import read_plan, year_index
+    from .program import read_plan, year_index, resolve_roots
     previous=session.get("result")
     auth=None
     docs={}
@@ -163,7 +163,8 @@ async def synchronize(http, cfg, session):
         docs=await documents(http,auth,cfg,book)
     logframe=await asyncio.to_thread(read_logframe,cfg.logframe_path) if cfg.logframe_path else None
     plan=await asyncio.to_thread(read_plan,cfg.program_plan_path)
-    program_docs=await asyncio.gather(*(year_index(http,auth,plan,logframe,str(y),cfg.upload_enabled) for y in range(1,5))) if cfg.program_plan_path else []
+    if cfg.main_root and auth: plan=await resolve_roots(http,auth,plan,cfg.main_root)
+    program_docs=await asyncio.gather(*(year_index(http,auth,plan,logframe,str(y),cfg.upload_enabled,include_counts=True) for y in range(1,5))) if cfg.program_plan_path else []
     digest=hashlib.sha256(json.dumps([docs,logframe,program_docs],sort_keys=True).encode()).hexdigest()
     partial=any(d.get("error") for d in docs.values())
     changes=diff(previous,book,docs)

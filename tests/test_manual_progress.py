@@ -15,6 +15,7 @@ class ManualProgressTest(unittest.TestCase):
     def test_validation(self):
         for value in [{"mode":"quantity","target":0,"actual":0,"unit":"orang"},
                       {"mode":"percent","target":100,"actual":101,"unit":"%"},
+                      {"mode":"percent","target":100,"actual":95,"unit":"%"},
                       {"mode":"quantity","target":5,"actual":float("nan"),"unit":"orang"},
                       {"mode":"quantity","target":True,"actual":3,"unit":"orang"}]:
             with self.assertRaises(ProgressInvalid):

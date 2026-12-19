@@ -29,15 +29,15 @@ def normalize(value):
     if not isinstance(unit, str) or not 1 <= len(unit.strip()) <= 60 or re.search(r"[\x00-\x1f\x7f]", unit):
         raise ProgressInvalid("Satuan tidak valid.")
     unit = unit.strip()
-    if mode == "percent" and (target != 100 or unit != "%" or actual > 100 or actual != int(actual)):
-        raise ProgressInvalid("Pilih persentase bulat 0–100%.")
+    if mode == "percent" and (target != 100 or unit != "%" or actual > 100 or actual % 10 != 0):
+        raise ProgressInvalid("Pilih kelipatan 10% (0–100%).")
     if mode == "quantity" and unit == "%":
         raise ProgressInvalid("Gunakan metode persentase untuk satuan %.")
     return dict(mode=mode, target=target, actual=actual, unit=unit)
 
 
 def allowed_keys(plan):
-    return {f"{y}:{item['key']}" for y in ("1", "2") for item in plan["years"].get(y, [])
+    return {f"{y}:{item['key']}" for y in ("1", "2", "3", "4") for item in plan["years"].get(y, [])
             if not item.get("optional") and not item["key"].startswith("existing-")}
 
 

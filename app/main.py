@@ -16,12 +16,13 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .config import Config
 from .google import Denied, access, finish, random_id, start
-from .sync import Unavailable, synchronize, list_folder, info
-from .program import read_plan, year_index, create_folder
+from .sync import Unavailable, synchronize, list_folder, info, FOLDER
+from .program import read_plan, year_index, create_folder, resolve_roots
 from .manual_progress import ProgressStore, ProgressInvalid, ProgressConflict, allowed_keys
 from .logframe import read_logframe
 from .workbook import Invalid
 from .upload import UploadInvalid, UploadUnknown, create_document, filename, verify_content
+from .team_upload import CodeGate, assert_under_root
 
 WEB=Path(__file__).resolve().parents[1]/"web"
 
@@ -38,6 +39,24 @@ def create_app(config=None, transport=None):
     upload_slots=asyncio.Semaphore(2)
     program_write_lock=asyncio.Lock()
     progress_store=ProgressStore(cfg.manual_progress_db) if cfg.manual_progress_db else None
+    code_gate=CodeGate(cfg.upload_code_hash)
+    owner_link={"key":None}
+
+    def check_code(request):
+        code_gate.check(request.headers.get("x-waves-upload-code",""),request.client.host if request.client else "unknown")
+
+    def owner_session():
+        key=owner_link["key"]
+        session=sessions.get(key)
+        if not session or session.get("email")!=cfg.team_owner or session["expires"]<=time.time():
+            return None,None
+        return key,session
+
+    def team_status(session):
+        return {"enabled":bool(cfg.team_owner),"connected":bool(owner_session()[1]),
+                "canConnect":bool(cfg.team_owner and session.get("email")==cfg.team_owner),
+                "codeRequired":bool(cfg.upload_enabled)}
+
 
     def purge():
         for store in (flows,sessions):
@@ -150,7 +169,7 @@ def create_app(config=None, transport=None):
             except (Invalid,sqlite3.Error,OSError,ValueError):
                 # A broken optional registry must not make the official tracker unavailable.
                 status.update(enabled=False,canEdit=False,records={})
-        return {**result,"manualProgress":status}
+        return {**result,"manualProgress":status,"teamUpload":team_status(session)}
 
     @app.get("/api/data")
     async def data(request:Request):
@@ -188,6 +207,7 @@ def create_app(config=None, transport=None):
             raise HTTPException(403,"Upload belum diaktifkan pada server.")
         if not session:
             raise HTTPException(401,"Silakan masuk.")
+        check_code(request)
         if request.headers.get("content-type") != "application/octet-stream":
             raise HTTPException(415,"Gunakan pengiriman berkas biner.")
         spec=cfg.folders.get(str(activity_id))
@@ -231,6 +251,7 @@ def create_app(config=None, transport=None):
                     if sessions.get(key) is not session or session["expires"]<=time.time():
                         raise HTTPException(401,"Silakan masuk kembali.")
                     auth={"Authorization":"Bearer "+await access(app.state.http,cfg,session)}
+                    if cfg.main_root:await assert_under_root(app.state.http,auth,spec["id"],cfg.main_root)
                     # Invalidate the session cache even if the final response is uncertain.
                     session["last"]=0
                     created=await create_document(app.state.http,auth,spec["id"],name,mime,content)
@@ -254,6 +275,7 @@ def create_app(config=None, transport=None):
         plan=await asyncio.to_thread(read_plan,cfg.program_plan_path)
         logframe=await asyncio.to_thread(read_logframe,cfg.logframe_path) if cfg.logframe_path else None
         auth={"Authorization":"Bearer "+await access(app.state.http,cfg,session)}
+        if cfg.main_root:plan=await resolve_roots(app.state.http,auth,plan,cfg.main_root)
         index=await year_index(app.state.http,auth,plan,logframe,year,cfg.upload_enabled)
         matches=[x for x in index["entries"]+index["choices"] if x["key"]==key]
         if len(matches)!=1 or index["error"]:
@@ -317,6 +339,7 @@ def create_app(config=None, transport=None):
         if write and not cfg.upload_enabled:
             raise HTTPException(403,"Pembuatan folder dan upload belum diaktifkan.")
         upload=request.url.path.endswith("/documents")
+        if upload:check_code(request)
         async with session["lock"],program_write_lock,asyncio.timeout(180):
             if sessions.get(s_key) is not session or session["expires"]<=time.time():
                 raise HTTPException(401,"Masuk kembali.")
@@ -338,6 +361,7 @@ def create_app(config=None, transport=None):
                     return doc
                 if not doc["canUpload"]:
                     raise HTTPException(403,"Akun tidak memiliki izin upload.")
+                if cfg.main_root:await assert_under_root(app.state.http,auth,folder["id"],cfg.main_root)
                 if request.headers.get("content-type")!="application/octet-stream":
                     raise HTTPException(415,"Gunakan pengiriman berkas biner.")
                 name=filename(request.headers.get("x-waves-filename",""))
@@ -370,6 +394,121 @@ def create_app(config=None, transport=None):
             except (UploadUnknown,httpx.HTTPError,TimeoutError,OSError,KeyError,ValueError):
                 session["last"]=0
                 raise HTTPException(503,"Operasi belum dikonfirmasi. Periksa Drive sebelum mengulang.") from None
+
+    @app.post("/api/team/connect")
+    async def connect_team(request:Request):
+        purge()
+        key=request.cookies.get(sid)
+        session=sessions.get(key)
+        if not cfg.team_owner or not session or session.get("email")!=cfg.team_owner:
+            raise HTTPException(403,"Hanya akun pemilik Drive yang ditetapkan dapat mengaktifkan unggahan tim.")
+        async with session["lock"]:
+            try:
+                auth={"Authorization":"Bearer "+await access(app.state.http,cfg,session)}
+                meta=await info(app.state.http,auth,cfg.book)
+                if not meta.get("capabilities",{}).get("canDownload"):
+                    raise Unavailable()
+                root=await list_folder(app.state.http,auth,{"id":cfg.main_root},True)
+                if not root["canUpload"]:raise Unavailable()
+                if sessions.get(key) is not session or session["expires"]<=time.time():
+                    raise HTTPException(401,"Masuk kembali.")
+                owner_link["key"]=key
+                return team_status(session)
+            except (Denied,Unavailable,httpx.HTTPError,ValueError,KeyError):
+                raise HTTPException(403,"Akun utama belum memiliki otorisasi Drive pada sumber dan folder induk.") from None
+
+    @app.post("/api/team/disconnect")
+    async def disconnect_team(request:Request):
+        session=sessions.get(request.cookies.get(sid))
+        if not cfg.team_owner or not session or session.get("email")!=cfg.team_owner:
+            raise HTTPException(403,"Hanya pemilik dapat memutus koneksi.")
+        owner_link["key"]=None
+        return team_status(session)
+
+    @app.post("/api/team/destinations")
+    async def guest_destinations(request:Request):
+        if not cfg.team_owner:raise HTTPException(503,"Unggahan tim belum dikonfigurasi.")
+        check_code(request)
+        purge()
+        owner_key,session=owner_session()
+        if not session:raise HTTPException(503,"Drive utama belum terhubung. Hubungi admin WAVES.")
+        async with session["lock"]:
+            try:
+                if owner_key!=owner_link["key"] or sessions.get(owner_key) is not session or session["expires"]<=time.time():
+                    raise HTTPException(503,"Drive utama tidak terhubung.")
+                auth={"Authorization":"Bearer "+await access(app.state.http,cfg,session)}
+                plan=await asyncio.to_thread(read_plan,cfg.program_plan_path)
+                plan=await resolve_roots(app.state.http,auth,plan,cfg.main_root)
+                dest=[{"kind":"program","year":y,"key":item["key"],"title":item["name"]}
+                      for y in ("1","2","3","4") if plan["roots"].get(y)
+                      for item in plan["years"].get(y,[]) if f"{y}:{item['key']}" in allowed_keys(plan)]
+                # Only configured titles, never Drive file names, URLs, IDs or workbook data.
+                dest.extend({"kind":"tracker","year":"0","key":k,"title":v["title"]} for k,v in cfg.folders.items())
+                return {"destinations":dest,"maxBytes":cfg.upload_max_bytes}
+            except (Denied,Unavailable,httpx.HTTPError,Invalid,OSError,ValueError,KeyError):
+                raise HTTPException(503,"Tujuan unggahan belum dapat diverifikasi.") from None
+
+    @app.post("/api/team/upload/{kind}/{year}/{key}",status_code=201)
+    async def guest_upload(kind:str,year:str,key:str,request:Request):
+        if not cfg.team_owner:raise HTTPException(503,"Unggahan tim belum dikonfigurasi.")
+        check_code(request)
+        purge()
+        owner_key,session=owner_session()
+        if not session:raise HTTPException(503,"Drive utama belum terhubung. Hubungi admin WAVES.")
+        if request.headers.get("content-type")!="application/octet-stream":
+            raise HTTPException(415,"Gunakan pengiriman berkas biner.")
+        if upload_slots.locked():raise HTTPException(429,"Unggahan sedang penuh.")
+        try:
+            name=filename(request.headers.get("x-waves-filename",""))
+            declared=request.headers.get("content-length")
+            if declared is not None and not 0<int(declared)<=cfg.upload_max_bytes:
+                raise HTTPException(413,"Ukuran berkas tidak valid.")
+            async with asyncio.timeout(180),upload_slots,session["lock"],program_write_lock:
+                if owner_key!=owner_link["key"] or sessions.get(owner_key) is not session or session["expires"]<=time.time():
+                    raise HTTPException(503,"Drive utama tidak terhubung.")
+                auth={"Authorization":"Bearer "+await access(app.state.http,cfg,session)}
+                if kind=="program":
+                    configured=await asyncio.to_thread(read_plan,cfg.program_plan_path)
+                    if f"{year}:{key}" not in allowed_keys(configured):raise HTTPException(404,"Aktivitas tidak terdaftar.")
+                    auth,plan,index,entry=await program_target(request,year,key,session)
+                    if entry["state"]!="ready" or not entry.get("folder"):
+                        raise HTTPException(409,"Folder aktivitas belum siap. Hubungi admin.")
+                    folder=entry["folder"]["id"]
+                elif kind=="tracker" and year=="0" and key in cfg.folders:
+                    spec=cfg.folders[key]
+                    # Verify workbook identity and row title before using any configured tracker folder.
+                    async with throttle:
+                        snapshot=await synchronize(app.state.http,cfg,session)
+                    if not any(str(g["id"])==key and g["title"]==spec["title"] for g in snapshot["groups"]):
+                        raise HTTPException(404,"Pemetaan aktivitas tracker berubah.")
+                    folder=spec["id"]
+                else:raise HTTPException(404,"Tujuan tidak terdaftar.")
+                await assert_under_root(app.state.http,auth,folder,cfg.main_root)
+                doc=await list_folder(app.state.http,auth,{"id":folder},True)
+                if not doc["canUpload"]:raise HTTPException(403,"Folder tujuan tidak dapat menerima unggahan.")
+                if any(x["name"]==name for x in doc["files"]+doc["folders"]):
+                    raise HTTPException(409,"Nama berkas sudah tersedia. Ubah nama sebelum mengirim.")
+                payload=bytearray()
+                async for chunk in request.stream():
+                    if len(payload)+len(chunk)>cfg.upload_max_bytes:raise HTTPException(413,"Ukuran berkas melampaui batas.")
+                    payload.extend(chunk)
+                if not payload:raise HTTPException(400,"Berkas kosong.")
+                content=bytes(payload)
+                mime=verify_content(name,content)
+                if owner_key!=owner_link["key"] or sessions.get(owner_key) is not session or session["expires"]<=time.time():
+                    raise HTTPException(503,"Drive utama tidak terhubung.")
+                session["last"]=0
+                result=await create_document(app.state.http,auth,folder,name,mime,content)
+                # Prevent stale snapshots after a confirmed guest upload, without altering progress.
+                for cached in sessions.values():cached["last"]=0
+                return {"file":{"name":result["name"],"size":result["size"]},"message":"Dokumen berhasil disimpan."}
+        except UploadInvalid as exc:raise HTTPException(415,str(exc)) from None
+        except Denied:
+            sessions.pop(owner_key,None)
+            raise HTTPException(503,"Otorisasi akun utama berakhir. Hubungi admin.") from None
+        except Unavailable:raise HTTPException(403,"Tujuan di luar root utama atau izin Google tidak tersedia.") from None
+        except (UploadUnknown,httpx.HTTPError,TimeoutError,Invalid,OSError,ValueError,KeyError):
+            raise HTTPException(503,"Hasil unggahan belum dapat dikonfirmasi. Hubungi admin sebelum mengulang.") from None
 
     app.mount("/",StaticFiles(directory=WEB,html=True),name="web")
     return app

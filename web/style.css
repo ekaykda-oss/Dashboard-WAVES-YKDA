@@ -317,3 +317,15 @@ aside button.active .tail{color:#fff}
 #manualProgressForm [data-manual-mode]{display:grid;gap:12px}
 .manual-error{color:#9D302C;font-size:.85rem;margin:0}
 @media(max-width:560px){.manual-card{grid-column:1/-1;padding:12px}.manual-summary{grid-template-columns:1fr;margin:0 16px 16px}.manual-summary>div{display:flex;align-items:center;justify-content:space-between;gap:10px}.manual-summary strong{margin-top:0;white-space:nowrap}.manual-summary small{font-size:.78rem}}
+.manual-overview .manual-portfolio{display:grid;grid-template-columns:1.65fr repeat(3,minmax(0,1fr));gap:12px;padding:18px 20px 4px}
+.manual-portfolio>div{display:flex;flex-direction:column;gap:9px;border:1px solid #d7e6e5;border-radius:12px;padding:18px;min-width:0;background:#f6faf9}
+.manual-portfolio small,.manual-portfolio span{font-size:.8rem;color:var(--muted);line-height:1.45}
+.manual-portfolio strong{font-size:1.9rem;color:var(--nav);font-variant-numeric:tabular-nums}
+.manual-portfolio .portfolio-progress{background:var(--nav);color:white;border-color:var(--nav)}
+.portfolio-progress small,.portfolio-progress strong,.portfolio-progress span{color:white}
+.portfolio-progress progress{width:100%;height:9px}
+.manual-year .year-head{flex-wrap:wrap}.manual-year .badge{white-space:normal}
+.tracker-section{margin-top:20px}.tracker-section>summary{font-size:.95rem;font-weight:700;padding:16px 20px;border:1px solid var(--line);background:white;border-radius:12px;cursor:pointer;color:var(--nav);margin-bottom:16px}
+@media(max-width:1050px){.manual-overview .manual-portfolio{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.manual-overview .manual-portfolio{grid-template-columns:1fr;padding:12px}.manual-portfolio>div{padding:14px}.manual-portfolio strong{font-size:1.6rem}}
+.team-page{background:#f3f8f7}.team-shell{max-width:760px;margin:0 auto;padding:28px 18px}.team-header{height:auto;display:flex;align-items:center;gap:14px;background:transparent;padding:12px 0 24px;border:0;position:static}.team-header div{display:flex;flex-direction:column;color:var(--nav)}.team-header a{margin-left:auto;color:var(--nav);font-weight:600}.team-panel{padding:24px;display:grid;gap:18px}.team-panel h1{margin:0}.team-panel p{margin:0;line-height:1.55}.team-panel form{display:grid;gap:12px}.team-panel [hidden]{display:none!important}.team-panel input,.team-panel select{width:100%;min-width:0}.team-panel label{font-weight:600}.team-panel progress{width:100%}#team-status{overflow-wrap:anywhere;font-weight:600;color:var(--nav)}
