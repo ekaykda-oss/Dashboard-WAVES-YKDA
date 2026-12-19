@@ -3,12 +3,12 @@ const $=s=>document.querySelector(s), root=$('#root'), dialog=$('#drawer');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const attr=esc;
 const tags={home:'Ringkasan',list:'Aktivitas',calendar:'Kalender',gantt:'Gantt chart',chart:'Capaian',folder:'Dokumen',db:'Sumber & validasi'};
-const titles={...tags,home:'Ringkasan program',list:'Aktivitas & tugas',chart:'Analisis capaian',folder:'Dokumen pendukung'};
+const titles={...tags,program:'Program tahunan',home:'Ringkasan program',list:'Aktivitas & tugas',chart:'Analisis capaian',folder:'Dokumen pendukung'};
 const deadlineLabels={upcoming:'Tenggat mendatang',past:'Tenggat terlewat',late:'Terlambat',review:'Perlu konfirmasi',planned:'Bertenggat',missing:'Tanpa tenggat',open:'Belum selesai / belum diisi'};
 const fields={q:'Cari',outcome:'Outcome',output:'Output',group:'Aktivitas',partner:'Mitra',pic:'PIC tugas',phase:'Tahap',status:'Status',deadline:'Tenggat',from:'Dari',to:'Sampai',month:'Bulan'};
 const logo='<div class="brand"><span class="brand-mark"><img src="ykda-logo.svg" alt="Logo YKDA" width="52" height="58"></span><span class="brand-text"><strong>WAVES</strong><small>Monitoring</small></span></div>';
 let data,all=[],rows=[],now=jakarta(),page='home',f={},year='',chart='due',tab='tree',near='upcoming',cal=now.slice(0,7),selected=now;
-const tempYears={};
+const tempYears={},trackerExpanded={calendar:false,gantt:false};
 const yearRange=()=>data.years?.[year]||tempYears[year];
 let uploading=false,openDocId=null;
 let pending=false,noticeTimer,syncTimer,lastSync=0,sourceTab='summary',sourceQuery='',sort='due',agenda='end';
@@ -42,7 +42,7 @@ function ocean(){
 }
 function sidebar(){
  return '<aside>'+logo+'<div class="navlabel">MENU UTAMA</div><nav>'+
- Object.keys(tags).filter(k=>k!=='db').map(k=>btn('nav:'+k,icon(k,20)+tags[k],page===k?'active':'')).join('')+
+ Object.keys(tags).filter(k=>k!=='db').map(k=>btn('nav:'+k,icon(k,20)+tags[k],page===k&&!year?'active':'')).join('')+
  '</nav><div class="divider"></div><div class="navlabel">TAHUN PROGRAM</div><nav>'+
  [1,2,3,4].map(y=>btn('year:'+y,icon('folder')+'Tahun '+y+'<span class="tail">'+icon('right',16)+'</span>',year==y?'active':'')).join('')+
  '</nav><div class="sidebottom">'+ocean()+btn('nav:db',icon('db')+tags.db,page==='db'?'active':'')+'</div></aside><div data-action="menu" class="shade"></div>';
@@ -65,12 +65,12 @@ function render(){
  const range=yearRange();
  const scope=year?yearLabel()+(range?' · '+range.map(dateText).join(' – ')+(tempYears[year]?' · sementara':''):''):'Seluruh periode';
  const subtitle=page==='db'?'Validasi sumber dan rujukan sel':('Konsorsium WAVES <i>·</i> '+scope);
- const chapters={home:summary,list:activities,calendar:calendarView,gantt:ganttView,chart:analytics,folder:documents,db:sources};
+ const chapters={home:summary,list:activities,calendar:calendarView,gantt:ganttView,chart:analytics,folder:documents,db:sources,program:programYearPage};
  const chips=filters.map(([k,v])=>btn('remove:'+k,esc(fields[k]+' • '+(k==='status'?STATUS[v]:k==='deadline'?deadlineLabels[v]:k==='month'?monthText(v):k==='group'?'D'+v:v))+icon('close',14),'chip')).join('');
- const controls=page==='db'?syncControl():btn('filters',icon('filter',17)+'Filter'+(filters.length?' ('+filters.length+')':''),'border')+btn('export',icon('download',18)+'Ekspor CSV','primary');
+ const controls=['program','calendar','gantt'].includes(page)?syncControl():page==='db'?syncControl():btn('filters',icon('filter',17)+'Filter'+(filters.length?' ('+filters.length+')':''),'border')+btn('export',icon('download',18)+'Ekspor CSV','primary');
  $('#main').innerHTML='<div class="intro"><div><h1>'+titles[page]+'</h1><p>'+subtitle+(data.mode==='drive'?' <i>·</i> <span id="last">Sinkron '+esc(stamp(data.synced))+'</span>':'')+'</p></div><div class="actions">'+controls+'</div></div>'+
  ((filters.length||year)&&page!=='db'?'<div class="chips">'+(year?btn('reset',yearLabel()+icon('close',14),'chip'):'')+(year&&tempYears[year]?btn('editYear','Ubah periode','text'):'')+chips+btn('reset','Hapus filter','text')+'</div>':'')+
- (year&&!range&&page!=='db'&&page!=='folder'&&!(page==='list'&&tab==='framework'&&data.logframe)&&page!=='home'?panel('Tahun '+year,yearForm()):chapters[page]());
+ (year&&!range&&page!=='program'&&page!=='db'&&page!=='folder'&&!(page==='list'&&tab==='framework'&&data.logframe)&&page!=='home'?panel('Tahun '+year,yearForm()):chapters[page]());
  document.title=titles[page]+' · WAVES';
 }
 function yearForm(){
@@ -89,7 +89,7 @@ function summary(){
  kpi('attention','Perlu perhatian',review+late,review+' perlu konfirmasi · '+late+' terlambat','clock','amber')+'</div>'+
  '<div class="charts">'+barChart()+donut()+'</div>'+upcoming();
  const structured=Object.keys(data.programDocuments||{}).length>0;
- return structured?manualOverview()+teamControl()+'<details class="tracker-section"><summary>Data tracker Excel &amp; logframe'+(data.mode==='demo'?' · simulasi':' · sumber resmi terpisah')+'</summary>'+tracker+'</details>':tracker;
+ return structured?manualOverview()+programCalendar(programFilter)+teamControl()+'<details class="tracker-section"><summary>Data tracker Excel &amp; logframe'+(data.mode==='demo'?' · simulasi':' · sumber resmi terpisah')+'</summary>'+tracker+'</details>':programCalendar(programFilter)+tracker;
 }
 function barChart(){
  const periods=unique(all.map(dueMonth).filter(Boolean)).sort();
@@ -179,6 +179,9 @@ function activities(){
  return tabs('tab',opts,tab)+inside;
 }
 function calendarView(){
+ return programCalendar(programFilter)+'<details data-trackerview="calendar" class="tracker-section"'+(trackerExpanded.calendar?' open':'')+'><summary>Kalender tugas tracker Excel</summary>'+trackerCalendarView()+'</details>';
+}
+function trackerCalendarView(){
  const first=cal+'-01',offset=(new Date(first).getUTCDay()+6)%7;
  const cells=Array.from({length:Math.ceil((offset+spanDays(first,addMonth(cal,1)+'-01'))/7)*7},(_,i)=>{
   const iso=dateISO(new Date(+new Date(first)+(i-offset)*86400000));
@@ -193,6 +196,9 @@ function agendaFor(day){
  return rows.filter(t=>agenda==='span'?t.start && t.end && day>=t.start && day<=t.end:t[agenda]===day);
 }
 function ganttView(){
+ return programGantt(programFilter)+'<details data-trackerview="gantt" class="tracker-section"'+(trackerExpanded.gantt?' open':'')+'><summary>Gantt tugas tracker Excel</summary>'+trackerGanttView()+'</details>';
+}
+function trackerGanttView(){
  const tasks=sorted(rows.filter(t=>t.start&&t.end));
  if(!tasks.length)return empty('Tidak ada rentang tanggal yang lengkap.');
  const start=tasks.map(t=>t.start).sort()[0].slice(0,7)+'-01',end=addMonth(tasks.at(-1).end.slice(0,7),1)+'-01';
@@ -391,7 +397,7 @@ function handle(action){
  const [a,b,c]=action.split(':');
  if(a==='menu'){document.body.classList.toggle(innerWidth<=940?'open':'compact');return}
  if(a==='close')return dialog.close();
- if(a==='nav'){if(b==='list'&&data.logframe)tab='framework';return navigate(b)}
+ if(a==='nav'){year='';f={};programFilter='';if(b==='list'&&data.logframe)tab='framework';return navigate(b)}
  if(a==='raw'){
   const r=data.partners[b]?.find(r=>r.row===+c),raw=r?.fields||(b==='master'?data.master[c]:data.dashboard[c]);
   return openDrawer(sourceName(b)+' · #'+c,(r?.source?btn('raw:master:'+r.source,esc(sourceName('master'))+' #'+r.source,'border'):'')+
@@ -415,12 +421,15 @@ function handle(action){
  if(a==='annual'){year=b;f={};tab=data.logframe?'framework':'tree';return navigate('list')}
  if(a==='yearDocs'){year=b;f={};return navigate('folder')}
  if(a==='teamConnect'||a==='teamDisconnect')return teamConnection(a==='teamConnect');
+ if(a==='scheduleNew')return scheduleEditor(b,'',c);
+ if(a==='scheduleEdit')return scheduleEditor(b,c);
+ if(a==='scheduleDetail')return scheduleDetail(b,c);
  if(a==='manualEdit')return manualEditor(b,c);
  if(a==='manualReset')return manualReset(b,c);
  if(a==='programDemo')return openDrawer('Folder aktivitas · pratinjau','<p>Simulasi folder. Tidak ada dokumen nyata atau izin Google di pratinjau publik.</p><button class="border" disabled>Upload ke Google Drive</button>');
  if(a==='programOpen')return openProgramFolder(b,c);
  if(a==='programCreate')return createProgramFolder(b,c);
- if(a==='year'){year=b;f={};tab=data.logframe?'framework':'tree';return navigate(data.logframe?'folder':'list')}
+ if(a==='year'){year=b;f={};programFilter='';const first=programEntries(b).map(e=>e.schedule?.value?.start).filter(Boolean).sort()[0]||data.years?.[b]?.[0];if(first){cal=first.slice(0,7);selected=first;}return navigate('program')}
  if(a==='tree'){tab='tree';return navigate('list')}
  if(a==='table')return toList();
  if(a==='due')return toList({deadline:b});
@@ -438,7 +447,7 @@ function handle(action){
  if(a==='prev'||a==='next'){cal=addMonth(cal,a==='prev'?-1:1);selected=cal+'-01'}
  if(a==='today'||a==='day'){selected=a==='today'?now:b;cal=selected.slice(0,7)}
  if(a==='remove'){delete f[b];return shell()}
- if(a==='reset'){f={};year='';return navigate(page)}
+ if(a==='reset'){f={};year='';return navigate(page==='program'?'home':page)}
  render();
 }
 document.addEventListener('click',e=>{
@@ -446,10 +455,14 @@ document.addEventListener('click',e=>{
  if(el)handle(el.dataset.action);
  if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)dialog.close();
 });
+document.addEventListener('toggle',e=>{if(e.target.matches?.('details[data-trackerview]')&&e.target.isConnected)trackerExpanded[e.target.dataset.trackerview]=e.target.open;},true);
 document.addEventListener('change',e=>{
  if(e.target.form?.id==='manualProgressForm')return manualPreview(e.target.form);
  const {name,value}=e.target;
- if(name==='chart')chart=value;
+ if(name==='programFilter'){programFilter=value;if(value&&page!=='gantt'){const first=programEntries(value).map(e=>e.schedule?.value?.start).filter(Boolean).sort()[0];if(first){cal=first.slice(0,7);selected=first;}}}
+ else if(name==='programAgenda')programAgenda=value;
+ else if(name==='programMonth'&&/^\d{4}-\d{2}$/.test(value)){cal=value;selected=cal+'-01';}
+ else if(name==='chart')chart=value;
  else if(name==='near')near=value;
  else if(name==='agenda')agenda=value;
  else if(name==='sort')sort=value;
@@ -459,6 +472,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('input', e=>{if(e.target.form?.id==='manualProgressForm')return manualPreview(e.target.form);if(e.target.form?.id==='filterForm')e.target.form.elements.to.setCustomValidity('')});
 document.addEventListener('submit',e=>{
  e.preventDefault();
+ if(e.target.id==='scheduleForm')return scheduleSave(e.target);
  if(e.target.id==='manualProgressForm')return manualSave(e.target);
  if(e.target.matches('.upload-form'))return uploadSelected(e.target);
  const values=Object.fromEntries(new FormData(e.target));
@@ -488,7 +502,7 @@ async function logout(){
  catch{notify('Gagal keluar. Periksa koneksi dan ulangi.')}
 }
 async function load(manual=false,afterUpload=false){
- if(pending||uploading||manualSaving||dialog.querySelector('#manualProgressForm')&&dialog.open)return;
+ if(pending||uploading||manualSaving||programSaving||dialog.querySelector('#manualProgressForm, #scheduleForm')&&dialog.open)return;
  pending=true;
  try{
    if(manual)notify('Memeriksa perubahan…');

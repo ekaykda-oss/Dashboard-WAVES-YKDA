@@ -19,6 +19,7 @@ from .google import Denied, access, finish, random_id, start
 from .sync import Unavailable, synchronize, list_folder, info, FOLDER
 from .program import read_plan, year_index, create_folder, resolve_roots
 from .manual_progress import ProgressStore, ProgressInvalid, ProgressConflict, allowed_keys
+from .program_schedule import CUSTOM_KEY, normalize_schedule
 from .logframe import read_logframe
 from .workbook import Invalid
 from .upload import UploadInvalid, UploadUnknown, create_document, filename, verify_content
@@ -160,15 +161,17 @@ def create_app(config=None, transport=None):
         return res
 
     async def with_progress(result, session):
-        status={"enabled":bool(progress_store),"canEdit":False,"records":{}}
+        status={"enabled":bool(progress_store),"canEdit":False,"records":{},"schedules":{}}
         if progress_store:
             try:
                 plan=await asyncio.to_thread(read_plan,cfg.program_plan_path)
-                status["records"]=await asyncio.to_thread(progress_store.records,allowed_keys(plan))
+                keys=allowed_keys(plan)
+                status["schedules"]=await asyncio.to_thread(progress_store.schedules,keys)
+                status["records"]=await asyncio.to_thread(progress_store.records,keys | set(status["schedules"]))
                 status["canEdit"]=session.get("email") in cfg.manual_progress_editors
             except (Invalid,sqlite3.Error,OSError,ValueError):
                 # A broken optional registry must not make the official tracker unavailable.
-                status.update(enabled=False,canEdit=False,records={})
+                status.update(enabled=False,canEdit=False,records={},schedules={})
         return {**result,"manualProgress":status,"teamUpload":team_status(session)}
 
     @app.get("/api/data")
@@ -307,7 +310,8 @@ def create_app(config=None, transport=None):
                     raise HTTPException(401,"Masuk kembali.")
                 plan=await asyncio.to_thread(read_plan,cfg.program_plan_path)
                 activity=f"{year}:{key}"
-                if activity not in allowed_keys(plan):
+                keys=allowed_keys(plan)
+                if activity not in keys and activity not in await asyncio.to_thread(progress_store.schedules,keys):
                     raise HTTPException(404,"Aktivitas tidak terdaftar untuk pengisian manual.")
                 # Require current access to the program workbook; no Drive write is performed.
                 auth={"Authorization":"Bearer "+await access(app.state.http,cfg,session)}
@@ -326,6 +330,60 @@ def create_app(config=None, transport=None):
             raise HTTPException(403,"Periksa izin sumber program.") from None
         except (Invalid,OSError,sqlite3.Error,httpx.HTTPError,ValueError,KeyError):
             raise HTTPException(503,"Penyimpanan progres belum dikonfirmasi. Muat ulang sebelum mencoba lagi.") from None
+
+    @app.put("/api/program-schedule/{year}/{key}")
+    async def save_schedule(year:str,key:str,request:Request):
+        purge()
+        s_key=request.cookies.get(sid)
+        session=sessions.get(s_key)
+        if local or not session:
+            raise HTTPException(401,"Masuk dengan Google.")
+        if not progress_store or session.get("email") not in cfg.manual_progress_editors:
+            raise HTTPException(403,"Anda tidak memiliki izin mengubah rencana program.")
+        if request.headers.get("content-type")!="application/json":
+            raise HTTPException(415,"Gunakan format JSON.")
+        payload=bytearray()
+        async for chunk in request.stream():
+            if len(payload)+len(chunk)>4096:
+                raise HTTPException(413,"Data terlalu besar.")
+            payload.extend(chunk)
+        try:
+            body=json.loads(payload)
+            if not isinstance(body,dict) or set(body)!={"value","expectedRevision"}:
+                raise ProgressInvalid("Format pengisian tidak valid.")
+            if year not in ("1","2","3","4"):
+                raise HTTPException(404,"Tahun program tidak valid.")
+            async with session["lock"],program_write_lock:
+                if sessions.get(s_key) is not session or session["expires"]<=time.time():
+                    raise HTTPException(401,"Masuk kembali.")
+                plan=await asyncio.to_thread(read_plan,cfg.program_plan_path)
+                activity=f"{year}:{key}"
+                if activity not in allowed_keys(plan) and not CUSTOM_KEY.fullmatch(key):
+                    raise HTTPException(404,"Aktivitas tidak terdaftar.")
+                value=normalize_schedule(body["value"],cfg.years.get(year))
+                # Plan identity remains canonical: edit only the schedule and supplementary metadata.
+                planned=next((item for item in plan["years"].get(year,[]) if item["key"]==key and not item.get("optional")),None)
+                if planned:
+                    value["name"]=planned["name"]
+                    value["code"]=str(planned.get("code") or "")
+                auth={"Authorization":"Bearer "+await access(app.state.http,cfg,session)}
+                meta=await info(app.state.http,auth,cfg.book)
+                if meta.get("capabilities",{}).get("canDownload") is not True:
+                    raise Unavailable()
+                return await asyncio.to_thread(progress_store.write_schedule,activity,value,body["expectedRevision"])
+        except ProgressConflict as exc:
+            raise HTTPException(409,str(exc)) from None
+        except ProgressInvalid as exc:
+            raise HTTPException(422,str(exc)) from None
+        except (json.JSONDecodeError,UnicodeDecodeError):
+            raise HTTPException(422,"Format pengisian tidak valid.") from None
+        except Denied:
+            sessions.pop(s_key,None)
+            raise HTTPException(401,"Akses Google berakhir.") from None
+        except Unavailable:
+            raise HTTPException(403,"Periksa izin sumber program.") from None
+        except (Invalid,OSError,sqlite3.Error,httpx.HTTPError,ValueError,KeyError):
+            raise HTTPException(503,"Penyimpanan jadwal belum dikonfirmasi. Muat ulang sebelum mencoba lagi.") from None
 
     @app.api_route("/api/program/{year}/{key}",methods=["GET","POST"])
     @app.post("/api/program/{year}/{key}/documents")

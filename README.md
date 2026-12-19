@@ -112,3 +112,12 @@ Setiap folder aktivitas yang terdaftar menampilkan target, realisasi, status dan
 ## Pilihan upload tanpa server tambahan (Google Apps Script)
 
 Jika hanya ingin menerima berkas langsung ke Drive pemilik dari GitHub Pages dengan kode akses bersama, gunakan [panduan Google Apps Script](docs/GOOGLE_APPS_SCRIPT_UPLOAD.md). Ini jalur terpisah dari server FastAPI: form di Pages, validasi dan penyimpanan di Google. Tidak perlu Render, tetapi pemilik wajib menerbitkan Web App dan menyetujui otorisasi terlebih dahulu. Private Script Properties tidak dipublikasikan.
+
+
+## Kalender dan Gantt program Tahun 1–4
+
+Pada menu **Tahun Program**, buka tahun yang diinginkan dan pilih **Tambah program / aktivitas** atau **Atur jadwal** pada aktivitas yang sudah dipetakan. Nama program merupakan kelompok kegiatan, nama aktivitas wajib diisi; kode, PIC, tanggal mulai dan tanggal selesai dapat dilengkapi kemudian. Tanggal harus diisi berpasangan dan berada dalam periode resmi jika `PROGRAM_YEARS` sudah ditetapkan.
+
+Kalender di Ringkasan dan menu Kalender menggabungkan jadwal empat tahun yang sama. Gantt Chart memakai tanggal tersebut dan membaca realisasi manual dari identitas aktivitas yang sama (tahun + key), termasuk kegiatan yang belum terjadwal. Progres 0% dibedakan dari progres kosong, dan rasio realisasi/target di atas 100% ditampilkan angkanya dengan batang penuh. Workbook tracker dan indikator logframe tetap sumber resmi terpisah.
+
+Fitur ini menggunakan database privat persisten `MANUAL_PROGRESS_DB` dan akun editor `MANUAL_PROGRESS_EDITORS` yang sudah ada. Tabel jadwal dibuat otomatis tanpa menghapus data progres lama. Pengguna terdaftar yang bukan editor dapat melihat tetapi tidak mengubah data. Aktivitas yang ditambahkan lewat halaman rencana tidak membuat folder di Drive secara otomatis dan tidak menulis ke workbook. Progres dan jadwal diperbarui langsung pada halaman pemakai; pengguna lain melihat pembaruan pada sinkronisasi berikutnya atau dengan tombol Sinkron. Backup database bersama volume privat. GitHub hanya menyimpan kode; deploy versi baru pada hosting aplikasi yang sudah digunakan untuk mengaktifkan perubahan.

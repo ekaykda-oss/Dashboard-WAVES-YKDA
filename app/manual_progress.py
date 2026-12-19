@@ -50,6 +50,9 @@ class ProgressStore:
             con.execute("""CREATE TABLE IF NOT EXISTS activity_progress (
                 activity TEXT PRIMARY KEY, value TEXT NOT NULL, revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL)""")
+            con.execute("""CREATE TABLE IF NOT EXISTS activity_schedule (
+                activity TEXT PRIMARY KEY, value TEXT NOT NULL, revision INTEGER NOT NULL,
+                updated_at TEXT NOT NULL)""")
     def connection(self):
         return sqlite3.connect(self.path, timeout=5)
 
@@ -74,6 +77,29 @@ class ProgressStore:
                 raise ProgressConflict("Progres sudah diperbarui pengguna lain. Muat ulang sebelum mengubah.")
             stamp = datetime.now(timezone.utc).isoformat()
             con.execute("""INSERT INTO activity_progress VALUES(?,?,?,?)
+                ON CONFLICT(activity) DO UPDATE SET value=excluded.value, revision=excluded.revision,
+                updated_at=excluded.updated_at""", (key, json.dumps(value, allow_nan=False), revision+1, stamp))
+            return dict(value=value, revision=revision+1, updatedAt=stamp)
+
+    def schedules(self, keys):
+        from .program_schedule import CUSTOM_KEY
+        with closing(self.connection()) as con:
+            return {row[0]: self.record(row[1:]) for row in con.execute(
+                "SELECT activity,value,revision,updated_at FROM activity_schedule")
+                if row[0] in keys or (row[0][:2] in ("1:", "2:", "3:", "4:") and
+                                     CUSTOM_KEY.fullmatch(row[0][2:]))}
+
+    def write_schedule(self, key, value, expected):
+        if type(expected) is not int or not 0 <= expected < 2**53-1:
+            raise ProgressInvalid("Revisi tidak valid.")
+        with closing(self.connection()) as con, con:
+            con.execute("BEGIN IMMEDIATE")
+            row = con.execute("SELECT revision FROM activity_schedule WHERE activity=?", (key,)).fetchone()
+            revision = row[0] if row else 0
+            if revision != expected:
+                raise ProgressConflict("Jadwal sudah diubah pengguna lain. Muat ulang sebelum mengubah.")
+            stamp = datetime.now(timezone.utc).isoformat()
+            con.execute("""INSERT INTO activity_schedule VALUES(?,?,?,?)
                 ON CONFLICT(activity) DO UPDATE SET value=excluded.value, revision=excluded.revision,
                 updated_at=excluded.updated_at""", (key, json.dumps(value, allow_nan=False), revision+1, stamp))
             return dict(value=value, revision=revision+1, updatedAt=stamp)

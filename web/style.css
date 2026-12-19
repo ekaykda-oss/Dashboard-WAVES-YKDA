@@ -329,3 +329,31 @@ aside button.active .tail{color:#fff}
 @media(max-width:1050px){.manual-overview .manual-portfolio{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.manual-overview .manual-portfolio{grid-template-columns:1fr;padding:12px}.manual-portfolio>div{padding:14px}.manual-portfolio strong{font-size:1.6rem}}
 .team-page{background:#f3f8f7}.team-shell{max-width:760px;margin:0 auto;padding:28px 18px}.team-header{height:auto;display:flex;align-items:center;gap:14px;background:transparent;padding:12px 0 24px;border:0;position:static}.team-header div{display:flex;flex-direction:column;color:var(--nav)}.team-header a{margin-left:auto;color:var(--nav);font-weight:600}.team-panel{padding:24px;display:grid;gap:18px}.team-panel h1{margin:0}.team-panel p{margin:0;line-height:1.55}.team-panel form{display:grid;gap:12px}.team-panel [hidden]{display:none!important}.team-panel input,.team-panel select{width:100%;min-width:0}.team-panel label{font-weight:600}.team-panel progress{width:100%}#team-status{overflow-wrap:anywhere;font-weight:600;color:var(--nav)}
+
+/* Annual programme calendar and Gantt use a common year colour and progress registry. */
+.schedule-table td{vertical-align:middle;white-space:normal}
+.schedule-table th:first-child,.schedule-table td:first-child{min-width:90px}
+.schedule-table td:nth-last-child(2){min-width:125px}
+.schedule-title{font-weight:700;text-align:left;color:var(--nav);white-space:normal;line-height:1.4;padding:0}
+.schedule-title:hover{text-decoration:underline}
+.schedule-meta,.schedule-progress small{display:block;font-size:.75rem;color:var(--muted);margin-top:5px}
+.schedule-progress{min-width:105px;display:grid;gap:5px;align-items:start}
+.schedule-progress progress{width:100%;height:8px}
+.schedule-progress small{margin:0}
+.schedule-legend{display:flex;flex-wrap:wrap;gap:12px;padding:0 var(--p) 14px;font-size:.8rem;color:var(--muted)}
+.schedule-legend span,.schedule-dots{display:flex;align-items:center;gap:5px}
+.schedule-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--year-color)}
+.y1{--year-color:#007C86}.y2{--year-color:#B24B64}.y3{--year-color:#6773AD}.y4{--year-color:#9A6B23}
+.schedule-year{display:inline-block;color:var(--year-color);font-weight:700;font-size:.8rem;white-space:nowrap}
+.schedule-day-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.schedule-day-heading h3{margin:0}
+.schedule-gname{width:340px;display:flex;align-items:center;gap:8px}
+.schedule-gname span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis}
+.schedule-gname strong{margin-left:auto;flex-shrink:0;color:var(--nav);font-variant-numeric:tabular-nums}
+.track .schedule-bar{overflow:hidden;background:color-mix(in srgb,var(--year-color) 27%,white);border:1px solid var(--year-color);height:18px;min-width:1px}
+.schedule-bar i{display:block;height:100%;background:var(--year-color)}
+.track .schedule-bar.unknown{background:repeating-linear-gradient(135deg,#e3e9e9,#e3e9e9 4px,#fff 4px,#fff 8px);border-color:#9caeaf}
+.program-calendar-panel .panelhead{flex-wrap:wrap;gap:12px}
+.program-calendar-panel .panelhead .actions{flex-wrap:wrap}
+.schedule-error{color:#a42b3c}
+@media(max-width:760px){.schedule-gname{width:205px}.schedule-table{min-width:650px}.program-calendar-panel .panelhead input[type=month]{max-width:155px}.schedule-dots{gap:3px}.schedule-dot{width:7px;height:7px}.program-day{min-height:74px}}
