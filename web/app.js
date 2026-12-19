@@ -424,6 +424,7 @@ function handle(action){
  if(a==='scheduleNew')return scheduleEditor(b,'',c);
  if(a==='scheduleEdit')return scheduleEditor(b,c);
  if(a==='scheduleDetail')return scheduleDetail(b,c);
+ if(a==='scheduleFocus'){const entry=programEntries(b).find(e=>e.key===c),start=entry?.schedule?.value?.start;if(!start)return notify('Aktivitas belum dijadwalkan.');dialog.close();year='';f={};programFilter=b;cal=start.slice(0,7);selected=start;programAgenda='span';programAgendaView='day';return navigate('calendar')}
  if(a==='manualEdit')return manualEditor(b,c);
  if(a==='manualReset')return manualReset(b,c);
  if(a==='programDemo')return openDrawer('Folder aktivitas · pratinjau','<p>Simulasi folder. Tidak ada dokumen nyata atau izin Google di pratinjau publik.</p><button class="border" disabled>Upload ke Google Drive</button>');
@@ -444,8 +445,8 @@ function handle(action){
  if(a==='upcoming')return toList(near==='upcoming'?{deadline:'upcoming'}:{deadline:'past'});
  if(a==='tab')tab=b;
  if(a==='source'){sourceTab=b;sourceQuery=''}
- if(a==='prev'||a==='next'){cal=addMonth(cal,a==='prev'?-1:1);selected=cal+'-01'}
- if(a==='today'||a==='day'){selected=a==='today'?now:b;cal=selected.slice(0,7)}
+ if(a==='prev'||a==='next'){cal=addMonth(cal,a==='prev'?-1:1);selected=cal+'-01';programAgendaView='month'}
+ if(a==='today'||a==='day'){selected=a==='today'?now:b;cal=selected.slice(0,7);programAgendaView='day'}
  if(a==='remove'){delete f[b];return shell()}
  if(a==='reset'){f={};year='';return navigate(page==='program'?'home':page)}
  render();
@@ -461,7 +462,8 @@ document.addEventListener('change',e=>{
  const {name,value}=e.target;
  if(name==='programFilter'){programFilter=value;if(value&&page!=='gantt'){const first=programEntries(value).map(e=>e.schedule?.value?.start).filter(Boolean).sort()[0];if(first){cal=first.slice(0,7);selected=first;}}}
  else if(name==='programAgenda')programAgenda=value;
- else if(name==='programMonth'&&/^\d{4}-\d{2}$/.test(value)){cal=value;selected=cal+'-01';}
+ else if(name==='programAgendaView')programAgendaView=value;
+ else if(name==='programMonth'&&/^\d{4}-\d{2}$/.test(value)){cal=value;selected=cal+'-01';programAgendaView='month';}
  else if(name==='chart')chart=value;
  else if(name==='near')near=value;
  else if(name==='agenda')agenda=value;
