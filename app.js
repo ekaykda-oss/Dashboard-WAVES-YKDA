@@ -82,11 +82,13 @@ function kpi(action,title,value,sub,ic,color){
 function summary(){
  const stats=aggregate(rows),dates=rows.filter(t=>t.end).length,review=rows.filter(t=>checkDue(t,now)).length,late=rows.filter(t=>overdue(t,now)).length;
  const hero=btn('nav:chart',ocean()+'<span class="khead">'+icon('target',21)+'Capaian tercatat '+icon('info',16)+'</span><span class="heroValues"><strong class="big">'+percent(stats.progress)+'</strong><span>Target 100%</span></span>'+meter(stats.progress)+'<span class="kfoot">'+stats.reported+' dari '+rows.length+' tugas dilaporkan</span>','panel kpi hero');
- return (data.logframe?annualOverview():'')+'<div class="metrics">'+hero+
+ const tracker=(data.logframe?annualOverview():'')+'<div class="metrics">'+hero+
  kpi('tree','Total aktivitas',stats.count,unique(rows.map(t=>t.outcome)).length+' outcome &nbsp;·&nbsp; '+unique(rows.map(t=>t.output)).length+' output','layers','violet')+
  kpi('due:planned','Tugas bertenggat',dates+'<em> / '+rows.length+'</em>',(rows.length-dates)+' tanpa tanggal akhir','calendar','mint')+
  kpi('attention','Perlu perhatian',review+late,review+' perlu konfirmasi · '+late+' terlambat','clock','amber')+'</div>'+
  '<div class="charts">'+barChart()+donut()+'</div>'+upcoming();
+ const structured=Object.keys(data.programDocuments||{}).length>0;
+ return structured?manualOverview()+previewTeamControl()+'<details class="tracker-section"><summary>Data tracker Excel &amp; logframe'+(data.mode==='demo'?' · simulasi':' · sumber resmi terpisah')+'</summary>'+tracker+'</details>':tracker;
 }
 function barChart(){
  const periods=unique(all.map(dueMonth).filter(Boolean)).sort();
@@ -224,15 +226,18 @@ function analytics(){
 function syncControl(){
  return badge('Mode pratinjau','s2');
 }
+function previewTeamControl(){
+ return panel('Google Drive utama & unggahan tim','<div class="pad"><p>Backend privat belum dihosting. Hubungkan akun Google utama pada server HTTPS agar tim dapat mengunggah dengan kode akses, tanpa izin baca folder.</p>'+btn('teamPreview','Lihat menu upload tim','border')+'</div>');
+}
+function previewUpload(title){
+ return '<div class="upload-card"><div class="upload-heading">'+icon('upload',21)+'<div><strong>Upload dokumen</strong><p>'+esc(title)+'</p></div></div><label class="upload-label">Kode akses upload<input type="password" disabled placeholder="Kode dari admin WAVES" aria-label="Kode akses upload"></label><label class="upload-label">Pilih dokumen<input type="file" disabled></label><button class="border" type="button" disabled>Upload ke Google Drive</button><p class="upload-help">Pratinjau: unggahan dinonaktifkan sampai backend HTTPS dan akun utama terhubung. Jangan masukkan kode atau data sensitif di sini.</p></div>';
+}
 function docBody(g){
- return '<div class="upload-card"><div class="upload-heading">'+icon('upload',21)+'<div><strong>Upload dokumen</strong><p>Folder tujuan: '+esc(g.code+' · '+g.title)+'</p></div></div>'+
- '<p class="upload-help">Pilih PDF, Word, Excel, PowerPoint, CSV, TXT atau foto. Pada dashboard terautentikasi, berkas akan masuk langsung ke folder Google Drive yang dipetakan.</p>'+
- '<button class="border" type="button" disabled>'+icon('upload',17)+'Upload ke Google Drive</button><p class="upload-help">Belum aktif di GitHub Pages publik. Tidak ada berkas yang dipilih atau dikirim di mode demo.</p></div>'+
- empty('Tidak ada dokumen asli di pratinjau publik.');
+ return previewUpload(g.code+' · '+g.title)+empty('Tidak ada dokumen asli di pratinjau publik.');
 }
 function documents(){
  const structured=data.logframe||Object.keys(data.programDocuments||{}).length;
- return (structured?annualDocuments():'')+panel('Pustaka program','<div class="pad">'+data.links.map(l=>'<p>'+link(l.url,'Tautan sumber')+' · '+esc(l.sheet+'!'+l.cell)+'</p>').join('')+
+ return previewTeamControl()+(structured?annualDocuments():'')+panel('Pustaka program','<div class="pad">'+data.links.map(l=>'<p>'+link(l.url,'Tautan sumber')+' · '+esc(l.sheet+'!'+l.cell)+'</p>').join('')+
  '<p>Keberadaan berkas tidak mengubah capaian. Daftar persyaratan dan izin Drive menentukan berkas yang bisa diperiksa.</p><p>'+esc(data.changes||'Belum ada riwayat perubahan dalam sesi ini.')+'</p></div>',syncControl())+
  (structured?'':panel('Folder aktivitas tracker',unique(rows.map(t=>t.act)).map((g,i)=>'<details'+(i===0?' open':'')+'><summary>'+esc(g.code+' · '+g.title)+' '+badge('Upload · demo','s2')+'</summary>'+docBody(g)+'</details>').join('')||empty('Tidak ada hasil.')));
 }
@@ -335,6 +340,7 @@ function handle(action){
  if(a==='editYear')return openDrawer(yearLabel(),yearForm());
  if(a==='annual'){year=b;f={};tab=data.logframe?'framework':'tree';return navigate('list')}
  if(a==='yearDocs'){year=b;f={};return navigate('folder')}
+ if(a==='teamPreview')return openDrawer('Portal upload tim',previewUpload('Pilih aktivitas yang telah dipetakan pada server privat.'));
  if(a==='manualEdit')return manualEditor(b,c);
  if(a==='manualReset')return manualReset(b,c);
  if(a==='programDemo'){
@@ -344,7 +350,7 @@ function handle(action){
   return openDrawer(entry.name,'<p><strong>Tahun '+esc(b)+'</strong> · Outcome '+esc(entry.outcome)+' · Aktivitas '+esc(entry.code)+'</p>'+
    (objective?'<div class="program-objective"><b>Specific Objective '+esc(entry.outcome)+'</b><p>'+esc(objective)+'</p></div>':'')+
    (metadata?'<h3>Uraian aktivitas</h3><p>'+esc(metadata.activityTitle)+'</p>':'')+(note?'<p>'+esc(note)+'</p>':'')+
-   manualCard(b,entry)+'<p>'+(entry.reference==='user-list'?'Nama folder mengikuti daftar Tahun '+esc(b)+' yang diberikan. Isi folder belum diverifikasi.':'Nama folder ilustratif.')+'</p>'+empty('Dokumen belum ditampilkan. Hubungkan backend privat dan Google Drive untuk melihat isi folder.')+'<button class="border" disabled>Upload ke Google Drive</button>');
+   manualCard(b,entry)+'<p>'+(entry.reference==='user-list'?'Nama folder mengikuti daftar Tahun '+esc(b)+' yang diberikan. Isi folder belum diverifikasi.':'Nama folder ilustratif.')+'</p>'+empty('Dokumen belum ditampilkan. Hubungkan backend privat dan Google Drive untuk melihat isi folder.')+previewUpload(entry.name));
  }
  if(a==='programOpen')return openProgramFolder(b,c);
  if(a==='programCreate')return createProgramFolder(b,c);
@@ -406,7 +412,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape')document.body.classList.remove('open');
  if(e.key==='/'&&!dialog.open&&$('#search input')&&!e.target.matches('input,select,textarea')){e.preventDefault();$('#search input').focus()}
 });
-window.addEventListener('storage',e=>{if((e.key===null||e.key.startsWith(ManualProgress.PREFIX))&&data&&page==='folder')render()});
+window.addEventListener('storage',e=>{if((e.key===null||e.key.startsWith(ManualProgress.PREFIX))&&data&&(page==='folder'||page==='home'))render()});
 data=createDemoData(now);
 all=joinData(data);
 shell();
