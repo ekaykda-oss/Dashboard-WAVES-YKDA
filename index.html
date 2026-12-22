@@ -3,24 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#194A53">
-<title>WAVES · Pratinjau Publik</title>
-<link rel="icon" href="ykda-mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=program-actions-1">
-<link rel="stylesheet" href="preview.css?v=ykda-1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; object-src 'none'; form-action 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#064e58">
+<title>Masuk · WAVES YKDA</title>
+<link rel="icon" href="ykda-mark.svg">
+<link rel="preload" href="ykda-coast.webp" as="image">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="portal.css?v=3">
 </head>
 <body>
-<div id="root"><div class="loading">Memuat kalender WAVES…</div></div>
+<section id="welcome" aria-labelledby="signTitle">
+ <div class="login-side">
+  <div class="login-brand"><img src="ykda-mark.svg" width="49" height="45" alt=""><div><b>YKDA</b><span>Karya Dua Anyam Foundation</span></div></div>
+  <form id="signIn" method="post">
+   <div class="eyebrow"><i></i> PORTAL TIM</div>
+   <h1 id="signTitle">Masuk ke WAVES</h1>
+   <p>Gunakan akun tim untuk mengakses program, jadwal, dan dokumen.</p>
+   <label for="username">Nama pengguna</label>
+   <div class="box-field"><span id="person"></span><input id="username" name="username" spellcheck="false" autocapitalize="off" autocomplete="username" placeholder="Masukkan nama pengguna" required maxlength="80"></div>
+   <label for="password">Kata sandi</label>
+   <div class="box-field"><span id="lock"></span><input type="password" id="password" name="password" autocomplete="current-password" placeholder="Masukkan kata sandi" maxlength="128" required><button type="button" id="see" aria-label="Tampilkan kata sandi" aria-pressed="false"></button></div>
+   <button id="enter" type="submit">Masuk <span aria-hidden="true">→</span></button>
+   <div id="feedback" role="alert"></div>
+   <noscript>Aktifkan JavaScript untuk masuk ke portal.</noscript>
+  </form>
+  <small>© 2026 Karya Dua Anyam Foundation</small>
+ </div>
+</section>
+<div id="root" hidden></div>
 <dialog id="drawer" aria-labelledby="dialogtitle"></dialog>
-<div role="status" id="toast"></div>
-<script src="icons.js?v=program-actions-1"></script>
-<script src="model.js?v=ykda-1"></script>
-<script src="year2-plan.js?v=program-sync-3"></script>
-<script src="demo.js?v=program-sync-3"></script>
-<script src="manual-progress.js?v=program-sync-3"></script>
-<script src="program.js?v=apps-script-1"></script>
-<script src="upload-config.js?v=google-live-1"></script>
-<script src="program-schedule.js?v=program-actions-1"></script>
-<script src="app.js?v=program-actions-1"></script>
-</body>
-</html>
+<div id="toast" role="status"></div>
+<script src="icons.js?v=3"></script>
+<script src="model.js?v=3"></script>
+<script src="manual-progress.js?v=3"></script>
+<script src="program-schedule.js?v=3"></script>
+<script src="upload-config.js"></script>
+<script src="upload.js?v=3"></script>
+<script src="app.js?v=3"></script>
+</body></html>
