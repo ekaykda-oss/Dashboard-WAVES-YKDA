@@ -351,6 +351,7 @@ function handle(action){
  if(a==='upload'){location.href='upload.html?activity='+encodeURIComponent(b+':'+c);return;}
  if(a==='scheduleNew')return scheduleEditor(b,'',c);
  if(a==='scheduleEdit')return scheduleEditor(b,c);
+ if(a==='scheduleRelated')return scheduleRelated(b,c);
  if(a==='scheduleDetail')return scheduleDetail(b,c);
  if(a==='scheduleFocus'){const entry=programEntries(b).find(e=>e.key===c),start=entry?.schedule?.value?.start;if(!start)return notify('Aktivitas belum dijadwalkan.');dialog.close();year='';f={};programFilter=b;cal=start.slice(0,7);selected=start;programAgenda='span';programAgendaView='day';return navigate('calendar')}
  if(a==='manualEdit')return manualEditor(b,c);
