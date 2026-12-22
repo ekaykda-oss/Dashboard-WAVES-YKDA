@@ -47,22 +47,49 @@ function programProgress(y,e){
  const a=ManualProgress.assess(r.value);
  return {ratio:a.ratio,label:a.ratio===null?'—':ManualProgress.formatRatio(a.ratio*100),status:a.label};
 }
+// Keep the registered Drive destination and the schedule identity separate from editable names.
+function programUploadAction(y,e){
+ if(e.custom)return '';
+ if(data.mode==='drive'&&e.state==='ready'&&e.folder&&data.upload?.enabled)return 'programOpen:'+y+':'+e.key;
+ return '';
+}
+function programActionIcon(action,symbol,label,variant,reason=''){
+ const cls='schedule-action schedule-action--'+variant;
+ if(action)return btn(action,icon(symbol,19),cls,label);
+ const description=label+' — '+reason;
+ return '<span class="schedule-disabled" title="'+attr(description)+'"><button type="button" class="'+cls+'" disabled aria-label="'+attr(description)+'">'+icon(symbol,19)+'</button></span>';
+}
+function programRowActions(y,e){
+ const canEdit=manualConfig().canEdit,id=y+':'+e.key;
+ return '<div class="schedule-actions" role="group" aria-label="'+attr('Tindakan untuk '+programTitle(y,e))+'">'+
+ programActionIcon(programUploadAction(y,e),'upload','Upload dokumen','upload','Folder aktivitas belum terhubung atau upload belum tersedia')+
+ programActionIcon(canEdit?'scheduleEdit:'+id:'','edit','Edit program','edit','Akses hanya baca')+
+ programActionIcon(canEdit?'scheduleRelated:'+id:'','add','Tambah aktivitas','add','Akses hanya baca')+
+ '</div>';
+}
+function scheduleRelated(y,key){
+ const e=programEntries(y).find(x=>x.key===key);
+ if(!e)return notify('Aktivitas tidak ditemukan.');
+ // Inherit the selected group only; no dates, PIC, progress or document destination are copied.
+ const group=e.schedule?.value?.program||(e.outcome?'Outcome '+e.outcome:'');
+ return scheduleEditor(y,'','',group);
+}
 function programProgressCell(y,e){
  const p=programProgress(y,e);
- return '<div class="schedule-progress"><b>'+esc(p.label)+'</b>'+(p.ratio===null?'<span class="manual-empty-track"></span>':'<progress max="1" value="'+Math.min(1,p.ratio)+'" aria-label="Progres '+esc(p.label)+'"></progress>')+'<small>'+esc(p.status)+'</small></div>';
+ return '<div class="schedule-progress"><b>'+esc(p.label)+'</b>'+(p.ratio===null?'<span class="manual-empty-track"></span>':'<progress max="1" value="'+Math.min(1,p.ratio)+'" aria-label="Progres '+esc(p.label)+'"></progress>')+'<small>'+esc(p.status)+'</small>'+(manualConfig().canEdit?btn('manualEdit:'+y+':'+e.key,'Isi progres','schedule-progress-edit','Isi progres '+programTitle(y,e)):'')+'</div>';
 }
 function programRows(items,showYear=false,emptyMessage='Belum ada aktivitas terdaftar.'){
  if(!items.length)return empty(emptyMessage);
- return table([...(showYear?['Tahun']:[]),'Program / aktivitas','Jadwal','PIC','Progres',''],items.map(e=>{
+ return table([...(showYear?['Tahun']:[]),'Program / aktivitas','Jadwal','PIC','Progres','Tindakan'],items.map(e=>{
   const s=e.schedule?.value||{},y=e.year;
   const view=btn('scheduleDetail:'+y+':'+e.key,esc(programTitle(y,e)),'schedule-title');
   const period=s.start?dateText(s.start)+' – '+dateText(s.end):'Belum dijadwalkan';
-  return '<tr>'+(showYear?'<td><span class="schedule-year y'+y+'">Tahun '+y+'</span></td>':'')+'<td>'+view+'<small class="schedule-meta">'+esc([e.code,programGroup(e)].filter(Boolean).join(' · '))+'</small></td><td>'+esc(period)+'</td><td>'+fmt(s.pic)+'</td><td>'+programProgressCell(y,e)+'</td><td><div class="actions wrap">'+(manualConfig().canEdit?btn('scheduleEdit:'+y+':'+e.key,s.start?'Ubah jadwal':'Atur jadwal','border')+btn('manualEdit:'+y+':'+e.key,'Isi progres','text'):'')+'</div></td></tr>';
+  return '<tr>'+(showYear?'<td><span class="schedule-year y'+y+'">Tahun '+y+'</span></td>':'')+'<td>'+view+'<small class="schedule-meta">'+esc([e.code,programGroup(e)].filter(Boolean).join(' · '))+'</small></td><td>'+esc(period)+'</td><td>'+fmt(s.pic)+'</td><td>'+programProgressCell(y,e)+'</td><td>'+programRowActions(y,e)+'</td></tr>';
  }).join(''),'schedule-table');
 }
 function programYearPage(){
  const items=programItems(year),scheduled=items.filter(e=>e.schedule?.value?.start),cfg=manualConfig(),range=data.years?.[year]||tempYears[year];
- return panel('Rencana Tahun '+year,'<div class="pad"><p>'+items.length+' aktivitas · '+scheduled.length+' terjadwal · '+(items.length-scheduled.length)+' belum dijadwalkan'+(range?' · '+dateText(range[0])+' – '+dateText(range[1]):'')+'</p>'+(!cfg.enabled?'<p>Penyimpanan bersama belum aktif. Admin perlu mengaktifkan database progres privat.</p>':!cfg.canEdit?'<p>Akses hanya baca.</p>':'')+'</div>'+manualYearSummary(year,items)+programRows([...items].sort(ProgramSchedule.bySchedule)),'<div class="actions wrap">'+(cfg.canEdit?btn('scheduleNew:'+year,'+ Tambah program / aktivitas','primary'):'')+btn('yearDocs:'+year,icon('folder',16)+'Dokumen','border')+'</div>')+programCalendar(year);
+ return panel('Rencana Tahun '+year,'<div class="pad"><p>'+items.length+' aktivitas · '+scheduled.length+' terjadwal · '+(items.length-scheduled.length)+' belum dijadwalkan'+(range?' · '+dateText(range[0])+' – '+dateText(range[1]):'')+'</p>'+(!cfg.enabled?'<p>Penyimpanan bersama belum aktif. Admin perlu mengaktifkan database progres privat.</p>':!cfg.canEdit?'<p>Akses hanya baca.</p>':'')+'</div>'+manualYearSummary(year,items)+programRows([...items].sort(ProgramSchedule.bySchedule)),'<div class="actions wrap">'+(cfg.canEdit?btn('scheduleNew:'+year,icon('add',17)+'Tambah program / aktivitas','primary'):'')+btn('yearDocs:'+year,icon('folder',16)+'Dokumen','border')+'</div>')+programCalendar(year);
 }
 function scopeControl(scope){
  return choose('programFilter',[['','Semua tahun'],...ProgramSchedule.years.map(y=>[y,'Tahun '+y])],scope,'Tahun program');
@@ -108,17 +135,17 @@ function scheduleDetail(y,key){
  const s=e.schedule?.value||{};
  openDrawer('Rincian aktivitas','<p class="crumb">Tahun '+esc(y)+' · '+esc(programGroup(e))+'</p><h3>'+esc(programTitle(y,e))+'</h3><dl>'+detail('Kode',e.code)+detail('PIC',s.pic)+detail('Mulai',dateText(s.start))+detail('Selesai',dateText(s.end))+'</dl>'+manualCard(y,e)+'<div class="actions wrap">'+(s.start?btn('scheduleFocus:'+y+':'+key,'Lihat di kalender','border'):'')+(manualConfig().canEdit?btn('scheduleEdit:'+y+':'+key,'Ubah rencana / jadwal','primary'):'')+(!e.custom?btn('yearDocs:'+y,'Dokumen tahun '+y,'border'):'')+'</div>');
 }
-function scheduleEditor(y,key='',day=''){
+function scheduleEditor(y,key='',day='',group=''){
  if(!manualConfig().canEdit)return notify('Anda tidak memiliki izin mengubah rencana program.');
  const existing=key&&programEntries(y).find(x=>x.key===key);
  if(key&&!existing)return notify('Aktivitas tidak ditemukan.');
  const s=existing?.schedule?.value||{},fixed=existing&&!existing.custom, id=key||'custom-'+crypto.randomUUID().replaceAll('-','');
  const editYear=y||programFilter||'1';
  const input=(field,label,value,max,required=false,readonly=false)=>'<label>'+label+'<input name="'+field+'" maxlength="'+max+'" value="'+attr(value||'')+'"'+(required?' required':'')+(readonly?' readonly':'')+'></label>';
- openDrawer(existing?'Ubah rencana / jadwal':'Tambah program / aktivitas','<form id="scheduleForm" data-key="'+attr(id)+'" data-revision="'+(existing?.schedule?.revision||0)+'">'+
+ openDrawer(existing?'Edit program / aktivitas':'Tambah program / aktivitas','<form id="scheduleForm" data-key="'+attr(id)+'" data-revision="'+(existing?.schedule?.revision||0)+'">'+
  '<label>Tahun program<select name="scheduleYear"'+(existing||y?' disabled':'')+'>'+options(ProgramSchedule.years.map(n=>[n,'Tahun '+n]),editYear)+'</select></label>'+
- input('program','Nama program / kelompok kegiatan',s.program||(existing?.outcome?'Outcome '+existing.outcome:''),160)+
- input('name','Nama aktivitas',existing?.name,240,true,fixed)+input('code','Kode aktivitas (opsional)',existing?.code,80,false,fixed)+input('pic','PIC / penanggung jawab',s.pic,120)+
+ input('program','Nama program / kelompok kegiatan',s.program||(existing?.outcome?'Outcome '+existing.outcome:group),160)+
+ (fixed?'<p class="desc">Nama dan kode aktivitas resmi dipertahankan agar dokumen dan progres tetap terhubung ke aktivitas yang benar.</p>':'')+input('name','Nama aktivitas',existing?.name,240,true,fixed)+input('code','Kode aktivitas (opsional)',existing?.code,80,false,fixed)+input('pic','PIC / penanggung jawab',s.pic,120)+
  '<div class="actions wrap"><label>Tanggal mulai<input name="start" type="date" min="'+ProgramSchedule.minDate+'" max="'+ProgramSchedule.maxDate+'" value="'+attr(s.start||day)+'"></label><label>Tanggal selesai<input name="end" type="date" min="'+ProgramSchedule.minDate+'" max="'+ProgramSchedule.maxDate+'" value="'+attr(s.end||day)+'"></label></div>'+
  '<p class="desc">Kedua tanggal dapat dikosongkan jika jadwal belum ditentukan. Isikan progres setelah aktivitas disimpan. Jadwal ini tidak membuat folder Google Drive atau mengubah workbook resmi.</p><p class="schedule-error" role="alert"></p><div class="actions wrap"><button class="primary">Simpan aktivitas &amp; jadwal</button>'+btn('close','Batal','border')+'</div></form>');
 }

@@ -58,3 +58,38 @@ test('monthly agenda includes multi-day events once, supports start/end filters,
   assert.equal(S.validRange(a,b),false);
  }
 });
+
+test('annual row actions preserve activity identity, permissions and related program group',()=>{
+ const c=vm.createContext({document:{querySelector(){return null},addEventListener(){}},console,crypto:{randomUUID:()=> 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'}});
+ for(const name of ['model.js','icons.js','year2-plan.js','manual-progress.js','program-schedule.js','program.js','app.js']){
+  const source=fs.readFileSync(path.join(__dirname,'../web',name),'utf8');
+  vm.runInContext(name==='app.js'?source.replace(/\nload\(\);\s*$/,''):source,c);
+ }
+ vm.runInContext(`
+  data={mode:'drive',upload:{enabled:true},programDocuments:{1:{entries:[{key:'same',name:'First',state:'ready',folder:{url:'https://drive.google.com/drive/folders/x'},outcome:'1'}]},2:{entries:[{key:'same',name:'Second',state:'missing',outcome:'2'}]}},manualProgress:{enabled:true,canEdit:true,records:{},schedules:{'1:same':{revision:1,value:{name:'First',program:'Group A',pic:'Other PIC',start:'2027-01-01',end:'2027-01-02'}}}}};
+  let result;openDrawer=(title,html)=>{result={title,html}};
+ `,c);
+ const run=code=>vm.runInContext(code,c);
+ const first=run("programRows(programItems('1'))"),second=run("programRows(programItems('2'))");
+ assert.match(first,/<th[^>]*>Tindakan<\/th>/);
+ assert.match(first,/data-action="programOpen:1:same"/);
+ assert.match(first,/data-action="scheduleEdit:1:same"/);
+ assert.match(first,/data-action="scheduleRelated:1:same"/);
+ assert.match(first,/data-action="manualEdit:1:same"/);
+ assert.doesNotMatch(second,/data-action="programOpen:2:same"/);
+ assert.match(second,/schedule-action--upload" disabled/);
+ run("handle('scheduleRelated:1:same')");
+ const related=run('result.html');
+ assert.match(related,/data-key="custom-aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa"/);
+ assert.match(related,/name="program"[^>]*value="Group A"/);
+ assert.match(related,/name="name"[^>]*value=""/);
+ assert.match(related,/name="pic"[^>]*value=""/);
+ assert.match(related,/name="start"[^>]*value=""/);
+ assert.match(related,/<option value="1" selected>/);
+ run("handle('scheduleEdit:1:same')");
+ assert.match(run('result.html'),/data-key="same" data-revision="1"/);
+ run("data.manualProgress.canEdit=false");
+ const readonly=run("programRows(programItems('1'))");
+ assert.doesNotMatch(readonly,/data-action="schedule(Edit|Related):/);
+ assert.doesNotMatch(readonly,/data-action="manualEdit:/);
+});

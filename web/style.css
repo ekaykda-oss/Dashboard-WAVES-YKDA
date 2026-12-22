@@ -340,6 +340,21 @@ aside button.active .tail{color:#fff}
 .schedule-progress{min-width:105px;display:grid;gap:5px;align-items:start}
 .schedule-progress progress{width:100%;height:8px}
 .schedule-progress small{margin:0}
+.schedule-table th:last-child,.schedule-table td:last-child{width:144px;min-width:144px}
+.schedule-table th:last-child{text-align:left}
+.schedule-actions{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.schedule-action{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;padding:0;border:1px solid transparent;border-radius:10px;transition:background-color .15s,border-color .15s,color .15s}
+.schedule-action--upload{background:#E3F3F0;color:#175F62;border-color:#C9E6E0}
+.schedule-action--edit{background:#EDF2F6;color:#35566C;border-color:#DCE6EE}
+.schedule-action--add{background:#E9F4EA;color:#2C6B43;border-color:#D1E8D5}
+.schedule-action--upload:not(:disabled):hover{background:#CBEAE4;border-color:#74B8AD}
+.schedule-action--edit:not(:disabled):hover{background:#DCE9F2;border-color:#A8BECF}
+.schedule-action--add:not(:disabled):hover{background:#D6EDD9;border-color:#9ACBA0}
+.schedule-action:disabled{background:#F1F3F4;border-color:#E5E8EA;color:#9AA4AC;opacity:1;cursor:not-allowed}
+.schedule-disabled{display:inline-flex;cursor:not-allowed}
+.schedule-progress-edit{font-size:.72rem;font-weight:650;color:var(--nav);text-align:left;padding:2px 0;width:max-content;border:0;background:transparent}
+.schedule-progress-edit:hover{text-decoration:underline}
+@media(max-width:760px){.schedule-table{min-width:760px}.schedule-action{width:40px;height:40px;min-width:40px}}
 .schedule-legend{display:flex;flex-wrap:wrap;gap:12px;padding:0 var(--p) 14px;font-size:.8rem;color:var(--muted)}
 .schedule-legend span,.schedule-dots{display:flex;align-items:center;gap:5px}
 .schedule-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--year-color)}
@@ -356,4 +371,4 @@ aside button.active .tail{color:#fff}
 .program-calendar-panel .panelhead{flex-wrap:wrap;gap:12px}
 .program-calendar-panel .panelhead .actions{flex-wrap:wrap}
 .schedule-error{color:#a42b3c}
-@media(max-width:760px){.schedule-gname{width:205px}.schedule-table{min-width:650px}.program-calendar-panel .panelhead input[type=month]{max-width:155px}.schedule-dots{gap:3px}.schedule-dot{width:7px;height:7px}.program-day{min-height:74px}}
+@media(max-width:760px){.schedule-gname{width:205px}.schedule-table{min-width:760px}.program-calendar-panel .panelhead input[type=month]{max-width:155px}.schedule-dots{gap:3px}.schedule-dot{width:7px;height:7px}.program-day{min-height:74px}}
