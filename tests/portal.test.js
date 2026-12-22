@@ -1,0 +1,61 @@
+const fs=require('node:fs'),test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),z=require('node:zlib'),crypto=require('node:crypto');
+const script=fs.readFileSync(__dirname+'/../apps-script/portal/Gateway.gs','utf8');
+function start(){
+ const secret=crypto.randomUUID(),props={WAVES_TEAM_PASSWORD:secret,WAVES_UPLOAD_ENABLED:'true'},cache=new Map(),files=[];
+ const blob=b=>({getBytes:()=>Buffer.from(b),getDataAsString:()=>Buffer.from(b).toString()});
+ const folders=path=>({getFoldersByName:name=>{let more=!name.startsWith('Year ');return {hasNext:()=>more,next:()=>{more=false;return folders(path+'/'+name)}}},getFilesByName:()=>({hasNext:()=>false}),createFile(b){files.push(path);return {getName:()=>b.name,getId:()=>1,getSize:()=>b.getBytes().length}}});
+ const context=vm.createContext({
+  Utilities:{getUuid:()=>crypto.randomUUID(),newBlob:(b,t,name)=>({...blob(b),name}),formatDate:()=>new Date().toISOString().slice(0,10),gzip:b=>blob(z.gzipSync(b.getBytes())),ungzip:b=>blob(z.gunzipSync(b.getBytes())),base64Decode:s=>Buffer.from(s,'base64'),base64Encode:b=>b.toString('base64'),base64DecodeWebSafe:s=>Buffer.from(s,'base64url')},
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v,deleteProperty:k=>delete props[k],setProperties:entries=>Object.assign(props,entries)})},
+  CacheService:{getScriptCache:()=>({get:k=>cache.get(k),put:(k,v)=>cache.set(k,v),remove:k=>cache.delete(k)})},
+  LockService:{getScriptLock:()=>({tryLock:()=>true,hasLock:()=>true,releaseLock(){}})},
+  ContentService:{MimeType:{JSON:1},createTextOutput:s=>({setMimeType:()=>JSON.parse(s)})},DriveApp:{getFolderById:()=>folders('root')}
+ });
+ vm.runInContext(script,context);
+ let token='',revision=0;
+ const send=(action,data={})=>{
+  const r=context.doPost({postData:{type:'text/plain;charset=utf-8',contents:JSON.stringify({action,token,revision,...data})}});
+  if(r.token)token=r.token;if(r.state)revision=r.state.revision;
+  return r;
+ };
+ return {context,send,files,login:()=>send('login',{username:'WAVES',password:secret})};
+}
+test('Require a server session, reject legacy upload and revoke on logout',()=>{
+ const {send,context,login}=start();
+ for(const action of ['sync','file','link','save','progress','delete','restore','import'])assert.equal(send(action).code,'AUTH');
+ assert.equal(context.doPost({postData:{type:'application/x-www-form-urlencoded',contents:''}}).code,'AUTH');
+ assert.equal(send('login',{password:'bad',username:'WAVES'}).code,'DENIED');
+ const r=login();assert.equal(Object.keys(r.catalog).length,22);assert.ok(r.token);
+ assert.equal(send('sync').unchanged,true);assert.equal(send('logout').ok,true);assert.equal(send('sync').code,'AUTH');
+});
+test('Throttle repeated login errors',()=>{
+ const {send,login}=start();for(let i=0;i<5;i++)assert.equal(send('login').code,'DENIED');assert.equal(login().code,'LIMIT');
+});
+test('Parent relations, shared revisions, progress, upload, links and trash',()=>{
+ const {send,files,login}=start();login();
+ const id=i=>'3:custom-'+String(i).repeat(32);
+ const save=(i,type,parent='')=>send('save',{id:id(i),type,parent,create:true,value:{name:'Row '+i,start:'2028-01-01',end:'2028-01-02'}});
+ assert.ok(save(1,'program').ok);assert.ok(save(2,'subprogram',id(1)).ok);assert.ok(save(3,'activity',id(2)).ok);assert.ok(save(4,'subactivity',id(3)).ok);
+ assert.equal(save(5,'subactivity',id(4)).ok,false);assert.equal(save(5,'subactivity','1:baseline').ok,false);
+ const child=id(4),p=actual=>send('progress',{id:child,value:{mode:'percent',unit:'%',target:100,actual}});
+ assert.equal(p(17).ok,false);assert.equal(p(70).state.items[child].progress.actual,70);
+ assert.equal(send('delete',{id:id(1),revision:0}).code,'CONFLICT');
+ const link=url=>send('link',{id:child,url});
+ assert.equal(link('javascript:void(0)').ok,false);assert.equal(link('https://drive.google.com/file/d/example').ok,true);
+ assert.equal(link('https://drive.google.com/file/d/example').ok,false);
+ assert.equal(send('file',{id:child,filename:'ok.pdf',payload:'JVBERi0='}).ok,true);
+ assert.equal(files[0],'root/Tahun 3/WAVES - '+id(1).slice(9));
+ assert.ok(send('delete',{id:id(1)}).state.items[child].deleted);
+ assert.equal(link('https://example.org').ok,false);assert.equal(send('restore',{id:child}).ok,false);
+ const restored=send('restore',{id:id(1)}).state;
+ assert.equal(restored.evidence[child].length,2);assert.equal(restored.items[child].progress.actual,70);assert.equal(restored.items[child].deleted,undefined);
+ const sub='1:custom-'+'f'.repeat(32);
+ assert.ok(send('save',{id:sub,type:'subactivity',parent:'1:baseline',create:true,value:{name:'sub'}}).ok);
+ assert.ok(send('file',{id:sub,filename:'ok.pdf',payload:'JVBERi0='}).ok);
+ assert.equal(files[1],'root/Tahun 1/1.1.1 Baseline Study');
+ assert.equal(send('file',{id:sub,filename:'wrong.pdf',payload:'VGVzdA=='}).ok,false);
+});
+test('Import preserves scheduled activities and rejects an overwrite',()=>{
+ const {login,send}=start();login();const body={rows:[{id:'1:baseline',value:{pic:'Tim'},progress:{mode:'quantity',unit:'sesi',actual:1,target:2}}]};
+ const res=send('import',body);assert.equal(res.state.items['1:baseline'].pic,'Tim');assert.equal(send('import',body).ok,false);
+});
