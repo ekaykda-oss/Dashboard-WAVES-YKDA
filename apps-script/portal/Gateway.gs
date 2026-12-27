@@ -246,7 +246,7 @@ function uniqueFolder_(parent,names) {
 }
 // Single-account WAVES project. Paste this entire file as the only script.
 // Set WAVES_TEAM_PASSWORD in private Script Properties. The previous upload code is not used.
-function doGet(){return respond_({service:'WAVES',version:5,loginRequired:true});}
+function doGet(){return respond_({service:'WAVES',version:6,loginRequired:true});}
 function respond_(body){return ContentService.createTextOutput(JSON.stringify(body)).setMimeType(ContentService.MimeType.JSON);}
 function require_(ok,message,code){if(!ok)throw {reason:message||'Data tidak valid.',code:code||'INVALID'};}
 function clean_(v,limit,required){
@@ -506,6 +506,15 @@ function mutateTeam_(s,p,props){
   }
   require_(p.revision===s.revision,'Ada pembaruan dari tim. Muat ulang sebelum menyimpan kembali.','CONFLICT');
   switch(p.action){
+    case 'deleteMinute':{
+      require_(typeof p.key==='string'&&/^[a-f0-9]{32}$/.test(p.key));
+      active_(s,p.id);
+      const note=s.minutes&&s.minutes[p.key];
+      require_(note&&note.id===p.id&&note.version===p.version,
+        'Notulensi berubah atau sudah dihapus. Periksa kembali riwayat rapat.','CONFLICT');
+      delete s.minutes[p.key];
+      break;
+    }
     case 'save':savePlan_(s,p);break;
     case 'progress':progress_(s,p.id,p.value,false);break;
     case 'delete':case 'restore':trash_(s,p.id,p.action==='restore');break;

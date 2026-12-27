@@ -80,6 +80,37 @@ test('Shared meeting history survives edits, concurrent additions, trash and res
  assert.equal(send('restore',{id}).state.minutes[key].updates,'baru');
  assert.equal(Object.keys(login().state.minutes).length,2);
 });
+test('Delete only the confirmed meeting, rejecting stale versions, wrong parents and inactive activities',()=>{
+ const {send,login}=start(),id='1:baseline',key='a'.repeat(32),other='b'.repeat(32);
+ const note={id,key,version:0,value:{date:'2027-02-03',updates:'First meeting'}};
+ const remove=(version,extra={})=>send('deleteMinute',{id,key,version,...extra});
+ assert.equal(remove(1).code,'AUTH');
+ login();
+ const first=send('saveMinute',note).state.minutes[key];
+ send('saveMinute',{...note,key:other,value:{...note.value,updates:'Same date'}});
+ send('saveMinute',{...note,id:'1:stakeholder',key:'c'.repeat(32)});
+ send('saveRisk',{key,version:0,value:{category:'Risk',issue:'Keep this entry'}});
+ send('progress',{id,value:{mode:'percent',target:100,actual:30,unit:'%'}});
+ send('link',{id,title:'Link',url:'https://example.org/meeting'});
+ assert.equal(remove(first.version,{id:'1:stakeholder'}).ok,false);
+ assert.equal(remove(first.version,{key:'__proto__'}).ok,false);
+ assert.equal(remove(first.version,{revision:0}).code,'CONFLICT');
+ const edited=send('saveMinute',{...note,version:first.version,value:{...note.value,updates:'Changed'}}).state.minutes[key];
+ assert.equal(remove(first.version).code,'CONFLICT');
+ assert.equal(send('delete',{id}).ok,true);
+ assert.equal(remove(edited.version).ok,false);
+ const before=send('restore',{id}).state;
+ assert.equal(before.minutes[key].updates,'Changed');
+ const result=remove(edited.version);
+ assert.equal(result.ok,true);
+ delete before.minutes[key];before.revision++;
+ assert.deepEqual(result.state,before);
+ assert.equal(remove(edited.version).code,'CONFLICT');
+ assert.equal(send('saveMinute',{...note,version:edited.version}).code,'STALE');
+ assert.deepEqual(login().state,before);
+ assert.equal(remove(before.minutes[other].version,{key:other}).ok,true);
+ assert.equal(Object.values(login().state.minutes).some(m=>m.id===id),false);
+});
 test('Manual risk numbers remain stable, validate deadlines and scope; protect simultaneous edits',()=>{
  const {send,login}=start(),key='f'.repeat(32),value={category:'Bottleneck',issue:'A',cause:'B',followUp:'C',pic:'Tim',deadline:'2028-02-29',year:'4'};
  const data={key,version:0,value};
