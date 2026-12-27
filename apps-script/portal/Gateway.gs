@@ -246,7 +246,7 @@ function uniqueFolder_(parent,names) {
 }
 // Single-account WAVES project. Paste this entire file as the only script.
 // Set WAVES_TEAM_PASSWORD in private Script Properties. The previous upload code is not used.
-function doGet(){return respond_({service:'WAVES',version:4,loginRequired:true});}
+function doGet(){return respond_({service:'WAVES',version:5,loginRequired:true});}
 function respond_(body){return ContentService.createTextOutput(JSON.stringify(body)).setMimeType(ContentService.MimeType.JSON);}
 function require_(ok,message,code){if(!ok)throw {reason:message||'Data tidak valid.',code:code||'INVALID'};}
 function clean_(v,limit,required){
@@ -430,7 +430,77 @@ function saveJournal_(s,p){
   }
 }
 
+// The workbook stays in the owner's restricted Drive. Only authenticated requests
+// can read it. Pin the exact source so saved edits always refer to the same cells.
+function euSource_(props) {
+  const files=DriveApp.getFolderById(props.getProperty('WAVES_MAIN_FOLDER_ID')).getFilesByName('WAVES-Logframe-EU-v1.json');
+  require_(files.hasNext(),'Data awal Logframe EU belum ditemukan di folder WAVES.');
+  const file=files.next();
+  require_(!files.hasNext()&&file.getSize()===42414,'Periksa versi atau duplikat data awal Logframe EU.');
+  const blob=file.getBlob();
+  const hash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,blob.getBytes())
+    .map(n=>('0'+(n&255).toString(16)).slice(-2)).join('');
+  require_(hash==='1df0d33d13fc667ca4310b6e186d8f70cb256825a33b116a60912e95cb07bf8f','Data awal Logframe EU berubah. Pulihkan salinan awal di Drive.');
+  return JSON.parse(blob.getDataAsString('UTF-8'));
+}
+// Owner-only deployment check in the Apps Script editor. No cell data is logged.
+function checkLogframe(){
+  const data=euSource_(PropertiesService.getScriptProperties());
+  const counts=data.map(x=>Object.keys(x.values).length);
+  require_(counts.join(',')==='170,92,215');
+  console.log('Logframe EU OK · '+counts.join(' + ')+' cells');
+}
+function euText_(value,limit,required){
+  require_(typeof value==='string'&&value.length<=limit&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value)&&(!required||value.trim()),'Periksa isian dan batas panjang teks.');
+  return value.replace(/\r\n?/g,'\n');
+}
+function saveEu_(s,p){
+  const n=p.sheet;
+  require_(Number.isInteger(n)&&n>=0&&n<=2);
+  if(!s.eu)s.eu={};
+  const t=s.eu[n]||{version:0,cols:Array.from(n===1?'ABCDEF':'ABCDEFGHI'),
+    rows:Array.from({length:n===1?31:25},(_,i)=>String(i+(n===2?4:5))),hidden:[],values:{}};
+  require_(t.version===p.version,'Tim sudah mengubah lembar ini. Salin dahulu isian Anda, lalu tutup dan sinkronkan sebelum mengedit kembali.','CONFLICT');
+  const {op,id,col,row}=p,visible=k=>!t.hidden.includes(k);
+  if(op==='set'||op==='reset'){
+    const extra=['title',...(n===2?['foot','note']:['subtitle'])];
+    let key;
+    if(row==='meta'){
+      require_(extra.includes(col));key=col;
+    }else{
+      require_(t.cols.includes(col)&&visible(col)&&(row==='head'||t.rows.includes(row)));
+      key=row+'~'+col;
+    }
+    if(op==='reset')delete t.values[key];
+    else t.values[key]=euText_(p.value,row==='head'?250:8000,false);
+  }else{
+    require_(p.axis==='row'||p.axis==='col');
+    const isRow=p.axis==='row',items=isRow?t.rows:t.cols;
+    if(op==='insert'){
+      require_(typeof id==='string'&&(isRow?/^r[a-f0-9]{32}$/:/^c[a-f0-9]{32}$/).test(id)&&!items.includes(id));
+      require_(items.length<(isRow?500:60),'Batas lembar tercapai.');
+      const idx=p.after===''?-1:items.indexOf(p.after);
+      require_(p.after===''||(idx>=0&&visible(p.after)));
+      items.splice(idx+1,0,id);
+      if(!isRow)t.values['head~'+id]=euText_(p.value,250,true);
+    }else{
+      require_(items.includes(id));
+      if(op==='hide'){
+        require_(visible(id)&&items.filter(visible).length>1,'Sisakan minimal satu baris dan satu kolom.');
+        t.hidden.push(id);
+      }else{
+        require_(op==='restore'&&!visible(id));
+        t.hidden=t.hidden.filter(k=>k!==id);
+      }
+    }
+  }
+  t.version++;s.eu[n]=t;
+}
+
 function mutateTeam_(s,p,props){
+  if(p.action==='logframe'){
+    saveEu_(s,p);s.revision++;saveTeam_(props,s);return;
+  }
   if(p.action==='saveRisk'||p.action==='saveMinute'){
     saveJournal_(s,p);s.revision++;saveTeam_(props,s);return;
   }
@@ -468,6 +538,10 @@ function doPost(e){
     else {
       require_(Number(cache.get(key))>Date.now(),'Sesi telah kedaluwarsa.','AUTH');
       if(p.action==='logout'){cache.remove(key);return respond_({ok:true});}
+    }
+    if(p.action==='euSource'){
+      lock.releaseLock();lock=null;
+      return respond_({ok:true,sheets:euSource_(props)});
     }
     const s=loadTeam_(props);
     if(p.action==='sync'&&p.revision===s.revision)return respond_({ok:true,unchanged:true});

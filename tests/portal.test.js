@@ -95,3 +95,41 @@ test('Manual risk numbers remain stable, validate deadlines and scope; protect s
  assert.equal(send('saveRisk',{...data,version:1}).code,'STALE');
  assert.equal(login().state.risks[key].pic,'YKDA');
 });
+
+test('Logframe protects the source, separates sheets, retains zero and rejects stale edits',()=>{
+ const {send,login,context}=start();
+ assert.equal(send('euSource').code,'AUTH');
+ assert.equal(send('logframe').code,'AUTH');
+ assert.equal(context.doGet().loginRequired,true);
+ assert.equal(login().state.eu,undefined);
+ assert.equal(send('euSource').ok,false);
+ const set=(sheet,version,value,extra={})=>send('logframe',{op:'set',sheet,version,row:'5',col:'A',value,...extra});
+ assert.equal(set(0,0,'0').state.eu[0].values['5~A'],'0');
+ assert.equal(set(0,0,'bad').code,'CONFLICT');
+ assert.equal(set(1,0,'multi\nline',{revision:0}).state.eu[1].values['5~A'],'multi\nline');
+ assert.equal(set(2,0,'',{row:'meta',col:'note'}).state.eu[2].values.note,'');
+ assert.equal(set(1,1,'bad',{col:'I'}).ok,false);
+ assert.equal(set(3,0,'bad').ok,false);
+ assert.equal(set(1,1,'bad',{row:'__proto__'}).ok,false);
+ assert.equal(set(0,1,'a'.repeat(8001)).ok,false);
+ assert.equal(set(0,1,'',{op:'reset'}).state.eu[0].values['5~A'],undefined);
+ assert.equal(send('logout').ok,true);
+ assert.equal(send('euSource').code,'AUTH');
+ assert.equal(login().state.eu[1].version,1);
+});
+test('Logframe protects stable row and column IDs through insertion, deletion and restoration',()=>{
+ const {send,login}=start();login();
+ const save=(version,p)=>send('logframe',{sheet:2,version,...p});
+ const id='r'+'a'.repeat(32),col='c'+'b'.repeat(32);
+ assert.equal(save(0,{op:'insert',axis:'row',id,after:'4'}).state.eu[2].rows[1],id);
+ assert.equal(save(1,{op:'insert',axis:'row',id,after:'4'}).ok,false);
+ assert.equal(save(1,{op:'insert',axis:'col',id:col,after:'A',value:'Header'}).state.eu[2].cols[1],col);
+ assert.equal(save(2,{op:'set',row:id,col,value:'0%'}).ok,true);
+ assert.deepEqual(save(3,{op:'hide',axis:'row',id}).state.eu[2].hidden,[id]);
+ assert.equal(save(4,{op:'hide',axis:'col',id:col}).ok,true);
+ assert.equal(save(5,{op:'set',row:id,col,value:'error'}).ok,false);
+ assert.equal(save(5,{op:'restore',axis:'row',id}).ok,true);
+ const sheet=save(6,{op:'restore',axis:'col',id:col}).state.eu[2];
+ assert.deepEqual(sheet.hidden,[]);assert.equal(sheet.values[id+'~'+col],'0%');
+ assert.equal(sheet.values['head~'+col],'Header');
+});

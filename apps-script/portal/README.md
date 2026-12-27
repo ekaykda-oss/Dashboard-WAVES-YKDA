@@ -11,3 +11,9 @@ Uji lokal dengan node --test tests/portal.test.js. Gunakan versi deployment baru
 ## Catatan rapat dan risiko
 
 Versi 4 menambahkan minutes dan risks ke data bersama yang sama. Instalasi tidak perlu mengatur ulang data atau kredensial. Catatan rapat memiliki ID, tanggal, lima kolom teks, dan relasi ke ID kegiatan. Ringkasan dan Gantt tetap menggunakan progres numerik dari menu Isi progres. Memindahkan induk ke Sampah menyembunyikan catatan hingga induk dipulihkan. Risiko dicatat lintas tahun atau untuk satu tahun tertentu dengan nomor otomatis yang tetap. Tiap catatan memiliki versi agar suntingan bersamaan tidak saling menimpa.
+
+## Logframe EU
+
+Versi 5 membaca satu berkas WAVES-Logframe-EU-v1.json dalam folder privat WAVES_MAIN_FOLDER_ID. Simpan nama, lokasi, ukuran dan isi berkas ini. Pemeriksaan SHA-256 melindungi relasi antara sel asal dan suntingan tim. Jalankan checkLogframe dari editor untuk menguji akses dan kesesuaian ketiga lembar sebelum menerapkan versi baru. Hanya jumlah sel yang masuk log.
+
+Sesi tim diperlukan untuk membaca sumber dan menyimpan perubahan. Nilai, susunan baris, kolom, dan daftar penghapusan disimpan per lembar dalam data bersama. Pemulihan mempertahankan ID sel dan riwayat suntingan terakhir. Menu ekspor mengunduh tampilan data lembar aktif ke CSV. Mengganti sumber dengan versi lain memerlukan pemetaan ulang ID dan pengujian migrasi terlebih dahulu. Excel asli tetap terpisah.
