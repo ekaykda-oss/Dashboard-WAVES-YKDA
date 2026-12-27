@@ -22,7 +22,7 @@ function openDrawer(title,body){
  if(!dialog.open)dialog.showModal();
  dialog.scrollTop=0;
 }
-const tags={home:'Ringkasan',list:'Aktivitas',calendar:'Kalender',gantt:'Gantt chart',chart:'Capaian',folder:'Dokumen',trash:'Sampah'};
+const tags={home:'Ringkasan',list:'Aktivitas',risks:riskTitle,calendar:'Kalender',gantt:'Gantt chart',chart:'Capaian',folder:'Dokumen',trash:'Sampah'};
 const types={program:'Program',subprogram:'Subprogram',activity:'Aktivitas',subactivity:'Subaktivitas'};
 const children={root:['activity','program'],program:['subprogram','activity'],subprogram:['activity'],activity:['subactivity'],subactivity:[]};
 const years=ProgramSchedule.years;
@@ -53,7 +53,7 @@ function resetLogin(message=''){
  epoch++;session='';expires=0;working=syncing=false;clearTimeout(timer);
  if(dialog.open)dialog.close();
  dialog.innerHTML=root.innerHTML='';root.hidden=true;$('#welcome').hidden=false;
- state=catalog=null;rows=[];legacy=[];page='home';year=query=programFilter='';now=jakarta();cal=now.slice(0,7);selected=now;
+ state=catalog=null;historyById.clear();rows=[];legacy=[];page='home';year=query=programFilter='';now=jakarta();cal=now.slice(0,7);selected=now;
  programAgenda='span';programAgendaView='month';document.body.className='';document.title='Masuk · WAVES YKDA';
  $('#signIn').reset();$('#password').type='password';eye();$('#feedback').textContent=message;$('#toast').textContent='';
  if(old)rpc('logout',{},old).catch(()=>{});
@@ -111,7 +111,13 @@ async function commit(action,body,success){
   if(task!==epoch)return;
   if(dialog.open)dialog.close();
   if(action==='save'&&body.value.start){selected=body.value.start;cal=selected.slice(0,7);programAgendaView='month'}
+  if(action==='saveRisk'){
+   query='';
+   if(body.value.year&&programFilter&&body.value.year!==programFilter)programFilter=body.value.year;
+  }
+  if(action==='saveMinute')query='';
   applyState(reply.state);notify(success);
+  if(action==='saveMinute')historyDrawer(findRow(body.id));
   if(action==='file'||action==='link')detail(findRow(body.id),success);
  }catch(error){
   if(task!==epoch)return;
@@ -125,7 +131,7 @@ const programItems=(scope='')=>rows.filter(e=>!scope||e.year===scope);
 const programTitle=(y,e)=>e.activityTitle||e.name;
 const records=id=>state.evidence[id]||[];
 function applyState(next){
- state=next;rows=[];
+ state=next;indexJournal();rows=[];
  const merged=Object.entries({...catalog,...state.items}).filter(([,r])=>!r.deleted);
  function visit(parent,depth,trail){
   for(const [id,r] of merged)if(r.parent===parent){
@@ -174,17 +180,19 @@ function programRowActions(e){
 }
 const pathName=e=>['Tahun '+e.year,...e.trail,e.name].join(' / ');
 const period=e=>e.start?dateText(e.start)+(e.end===e.start?'':' – '+dateText(e.end)):'Belum dijadwalkan';
-function programRows(items,showYear=false,emptyMessage='Belum ada aktivitas. Gunakan tombol tambah untuk memulai.'){
+function programRows(items,showYear=false,emptyMessage='Belum ada aktivitas. Gunakan tombol tambah untuk memulai.',journal=false){
  if(!items.length)return empty(emptyMessage);
- return table([...(showYear?['Tahun']:[]),'Program / aktivitas','Jadwal','PIC','Progres','Tindakan'],items.map(e=>{
+ const extra=journal?['Rapat terakhir',...minuteFields.map(([,label])=>label)]:[];
+ const tools=journal?'<div class="journal-guide"><span>Kolom rapat menampilkan catatan terbaru. Pilih Riwayat untuk membuka seluruh notulensi.</span><div>'+btn('showPlan',icon('left',14)+'Rencana','minor')+btn('showNotes','Kolom rapat'+icon('right',14),'minor')+'</div></div>':'';
+ return tools+table([...(showYear?['Tahun']:[]),'Program / aktivitas','Jadwal','PIC','Progres','Tindakan',...extra],items.map(e=>{
   const n=records(e.id).length;
   const meta=[types[e.type],e.code,e.program||(e.outcome?'Outcome '+e.outcome:'')].filter(Boolean).join(' · ');
   return '<tr>'+(showYear?'<td><span class="schedule-year y'+e.year+'">Tahun '+e.year+'</span></td>':'')+
-   '<td><div class="level l'+e.depth+'"><small class="schedule-meta">'+esc(meta)+'</small>'+
+   '<td class="activity-name"><div class="level l'+e.depth+'"><small class="schedule-meta">'+esc(meta)+'</small>'+
    (showYear&&e.parent?'<small class="schedule-meta">'+esc(e.trail.join(' / '))+'</small>':'')+
    btn('scheduleDetail:'+e.id,esc(e.name),'schedule-title')+(n?btn('scheduleDetail:'+e.id,icon('folder',14)+n+' lampiran','ref-link'):'')+
-   '</div></td><td>'+esc(period(e))+'</td><td>'+fmt(e.pic)+'</td><td>'+programProgressCell(e.year,e)+'</td><td>'+programRowActions(e)+'</td></tr>';
- }).join(''),'schedule-table');
+   (journal?minuteControls(e):'')+'</div></td><td class="when">'+esc(period(e))+'</td><td class="person">'+fmt(e.pic)+'</td><td class="percent-cell">'+programProgressCell(e.year,e)+'</td><td class="row-actions">'+programRowActions(e)+'</td>'+(journal?minuteColumns(e):'')+'</tr>';
+ }).join(''),'schedule-table'+(journal?' journal-table'+(showYear?' has-year':''):''));
 }
 function evidence(e){
  return records(e.id).slice().reverse().map(item=>{
@@ -208,28 +216,33 @@ function trashPage(){
  return panel('Program dan aktivitas yang dihapus',deleted.length?deleted.map(([id,e])=>'<div class="pad records"><b>'+esc('Tahun '+e.year+' · '+e.name)+'</b><p>'+esc(types[e.type])+' · '+(Object.values(state.items).filter(r=>r.deleted===e.deleted).length-1)+' turunan</p>'+
  (e.parent&&!findRow(e.parent)?'<small>Pulihkan induknya terlebih dahulu.</small>':btn('restore:'+id,'Pulihkan','border'))+'</div>').join(''):empty('Sampah kosong.'));
 }
+function filteredActivities(items){
+ const target=query.toLocaleLowerCase('id-ID');
+ return items.filter(e=>[pathName(e),e.activityTitle,e.code,e.pic,e.program,...records(e.id).map(r=>r.name),
+ ...notesFor(e.id).flatMap(m=>[m.date,...minuteFields.map(([key])=>m[key])])].join(' ').toLocaleLowerCase('id-ID').includes(target));
+}
 function content(){
  const items=programItems(year||programFilter);
- if(year)return overview(items)+panel('Rencana Tahun '+year,programRows(items),'<div class="actions wrap">'+btn('scheduleNew:'+year,icon('add')+'Tambah program / aktivitas','primary')+btn('yearDocs:'+year,icon('folder')+'Dokumen','border')+'</div>')+programCalendar(year);
+ if(year)return overview(items)+panel('Rencana Tahun '+year,programRows(items,false,undefined,true),'<div class="actions wrap">'+btn('scheduleNew:'+year,icon('add')+'Tambah program / aktivitas','primary')+btn('yearDocs:'+year,icon('folder')+'Dokumen','border')+'</div>')+programCalendar(year);
  if(page==='home')return (legacy.length?panel('Data dari versi sebelumnya','<p class="desc">Ada '+legacy.length+' catatan lokal yang belum dibagikan. Periksa dahulu sebelum mengimpornya ke akun tim.</p>',btn('review','Tinjau data','border')):'')+overview(rows)+byYear()+programCalendar(programFilter);
  if(page==='gantt')return programGantt(programFilter);
  if(page==='calendar')return programCalendar(programFilter);
  if(page==='folder')return documents(items);
  if(page==='trash')return trashPage();
- const target=query.toLocaleLowerCase('id-ID');
- const visible=items.filter(e=>[pathName(e),e.activityTitle,e.code,e.pic,e.program,...records(e.id).map(r=>r.name)].join(' ').toLocaleLowerCase('id-ID').includes(target));
- return (page==='chart'?byYear():'')+panel(page==='chart'?'Progres per kegiatan':query?'Hasil pencarian · '+esc(query):'Program dan aktivitas',programRows(visible,true,'Tidak ada kegiatan yang sesuai.'),'<div class="actions wrap">'+scopeControl(programFilter)+btn('scheduleNew',icon('add')+'Tambah','primary')+'</div>');
+ if(page==='risks')return riskPage();
+ const visible=filteredActivities(items);
+ return (page==='chart'?byYear():'')+panel(page==='chart'?'Progres per kegiatan':query?'Hasil pencarian · '+esc(query):'Program dan aktivitas',programRows(visible,true,'Tidak ada kegiatan yang sesuai.',page==='list'),'<div class="actions wrap">'+scopeControl(programFilter)+btn('scheduleNew',icon('add')+'Tambah','primary')+'</div>');
 }
 function render(){
  const heading=year?'Tahun '+year:tags[page];
  document.title=heading+' · WAVES YKDA';
  root.innerHTML='<aside>'+logo+'<div class="navlabel">MENU UTAMA</div><nav>'+
- Object.entries(tags).filter(([k])=>k!=='trash').map(([k,title])=>btn('nav:'+k,icon(k)+title,page===k&&!year?'active':'')).join('')+
+ Object.entries(tags).filter(([k])=>k!=='trash').map(([k,title])=>btn('nav:'+k,icon(k)+esc(title),page===k&&!year?'active':'')).join('')+
  btn('upload',icon('upload')+'Upload dokumen')+'</nav><div class="divider"></div><div class="navlabel">TAHUN PROGRAM</div><nav>'+
  years.map(y=>btn('year:'+y,icon('folder')+'Tahun '+y+'<span class="tail">'+icon('right',16)+'</span>',year===y?'active':'')).join('')+
  '</nav><div class="sidebottom">'+btn('nav:trash',icon('trash')+'Sampah',!year&&page==='trash'?'active':'')+'</div></aside><div data-action="menu" class="shade"></div>'+
  '<div class="workspace"><header>'+ico('menu','menu','Buka atau tutup navigasi')+
- '<form id="search" role="search">'+icon('search')+'<input name="q" maxlength="150" autocomplete="off" aria-label="Cari kegiatan atau dokumen" placeholder="Cari kegiatan, PIC, dokumen…" value="'+attr(query)+'"></form>'+
+ '<form id="search" role="search">'+icon('search')+'<input name="q" maxlength="150" autocomplete="off" aria-label="Cari data" placeholder="'+(page==='risks'&&!year?'Cari risiko, kategori, PIC…':'Cari kegiatan, notulensi, PIC…')+'" value="'+attr(query)+'"></form>'+
  '<div class="tools"><span class="today">'+icon('calendar',18)+dateText(now)+'</span>'+ico('sync','sync','Sinkronkan data')+
  '<div class="vline"></div><span class="acc"><strong>WAVES</strong><small>Akun tim</small></span>'+btn('logout',icon('exit',17)+'Keluar','border')+'</div></header>'+
  '<main id="main"><div class="intro"><h1>'+esc(heading)+'</h1>'+btn('csv',icon('download',16)+'Ekspor CSV','border')+'</div>'+content()+'</main></div>';
@@ -259,7 +272,7 @@ function editor(e,parent,y,date=''){
 function detail(e,message=''){
  const kids=rows.filter(x=>x.parent===e.id);
  openDrawer(types[e.type],(message?'<p class="success">'+icon('check')+esc(message)+'</p>':'')+'<p class="crumb">'+esc(['Tahun '+e.year,...e.trail].join(' / '))+'</p><h3>'+esc(programTitle(e.year,e))+'</h3>'+
- '<p>'+esc([e.code,e.program,e.note].filter(Boolean).join(' · '))+'</p><p>'+esc(period(e))+' · PIC '+fmt(e.pic)+'</p>'+programRowActions(e)+manualCard(e.year,e)+
+ '<p>'+esc([e.code,e.program,e.note].filter(Boolean).join(' · '))+'</p><p>'+esc(period(e))+' · PIC '+fmt(e.pic)+'</p>'+programRowActions(e)+manualCard(e.year,e)+minutesPanel(e)+
  (children[e.type].length?'<h3>Kegiatan turunan ('+kids.length+')</h3>'+kids.map(k=>'<p>'+btn('scheduleDetail:'+k.id,esc(k.name),'text')+' · '+esc(programProgress(k.year,k).label)+'</p>').join('')+btn('child:'+e.id,icon('add',16)+'Tambah '+children[e.type].map(t=>types[t].toLowerCase()).join(' atau '),'border'):'')+
  '<h3>Dokumen & tautan</h3>'+evidence(e)+btn('upload:'+e.id,icon('upload')+'Upload dokumen atau tautan','primary'));
 }
@@ -281,18 +294,31 @@ function deletion(e){
  openDrawer('Hapus '+types[e.type].toLowerCase()+'?','<h3>'+esc(pathName(e))+'</h3><p>Entri ini'+(count?' dan '+count+' turunannya':'')+' akan dipindahkan ke Sampah dan dikeluarkan dari ringkasan, kalender, serta Gantt chart.</p><p>Dokumen di Drive tetap tersimpan. Data, progres, dan tautan bisa dipulihkan melalui Sampah.</p><p class="err" role="alert"></p><div class="actions">'+btn('close','Batal','border')+btn('trashNow:'+e.id,'Pindahkan ke Sampah','primary danger')+'</div>');
 }
 function csv(){
- const recordsToExport=programItems(year||programFilter).map(e=>[e.year,types[e.type],e.trail.join(' / '),e.name,e.code,e.pic,e.start,e.end,programProgress(e.year,e).label,records(e.id).length]);
- const lines=[['Tahun','Jenis','Induk','Nama','Kode','PIC','Mulai','Selesai','Progres','Lampiran'],...recordsToExport].map(row=>row.map(value=>{
+ const items=programItems(year||programFilter);
+ const lines=journalExport(page==='list'?filteredActivities(items):items).map(row=>row.map(value=>{
   const v=String(value??'');return '"'+(/^\s*[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"';
  }).join(',')).join('\r\n');
- const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\uFEFF',lines],{type:'text/csv'}));link.download='WAVES-'+now+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\uFEFF',lines],{type:'text/csv'}));link.download='WAVES-'+(page==='risks'?'Risiko-':page==='list'?'Aktivitas-':'')+now+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
 }
 document.addEventListener('click',ev=>{
  const value=ev.target.closest('[data-action]')?.dataset.action;
  if(!value||!checkSession()||working)return;
  const [action,b,c]=value.split(':'),id=b+':'+c,e=findRow(id);
  switch(action){
-  case 'nav':return navigate(b,'',year||'');
+  case 'nav':return navigate(b,'',b==='home'?'':year||'');
+  case 'newRisk':return riskEditor();
+  case 'editRisk':return riskEditor(state.risks[b]);
+  case 'clearQuery':return navigate('risks','',programFilter);
+  case 'minute':return minuteEditor(e);
+  case 'history':return historyDrawer(e);
+  case 'editMinute':{const m=state.minutes[b];return minuteEditor(findRow(m.id),m)}
+  case 'showNotes':case 'showPlan':{
+   const scroller=$('.journal-table').parentElement;
+   const firstNote=scroller.querySelector('.note-date');
+   const sticky=scroller.querySelector('.activity-name');
+   scroller.scrollLeft=action==='showPlan'?0:Math.max(0,firstNote.offsetLeft-sticky.offsetWidth);
+   return;
+  }
   case 'year':return navigate('list',b);
   case 'yearDocs':return navigate('folder','',b);
   case 'logout':return resetLogin('Anda sudah keluar.');
@@ -347,7 +373,8 @@ document.addEventListener('submit',async ev=>{
  if(form.id==='signIn'||!checkSession()||working)return;
  const field=k=>form.elements.namedItem(k).value.trim();
  try{
-  if(form.id==='search')return navigate('list','','',field('q'));
+  if(form.id==='search')return navigate(page==='risks'&&!year?'risks':'list','',page==='risks'?programFilter:'',field('q'));
+  if(form.id==='minuteForm'||form.id==='riskForm')return saveJournalForm(form,field);
   if(form.id==='plan'){
    const value=Object.fromEntries(['name','code','program','pic','start','end'].map(k=>[k,field(k)]));
    if(!ProgramSchedule.validRange(value.start,value.end))throw Error('Periksa tanggal mulai dan selesai.');
