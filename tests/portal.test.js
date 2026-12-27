@@ -59,3 +59,39 @@ test('Import preserves scheduled activities and rejects an overwrite',()=>{
  const {login,send}=start();login();const body={rows:[{id:'1:baseline',value:{pic:'Tim'},progress:{mode:'quantity',unit:'sesi',actual:1,target:2}}]};
  const res=send('import',body);assert.equal(res.state.items['1:baseline'].pic,'Tim');assert.equal(send('import',body).ok,false);
 });
+test('Shared meeting history survives edits, concurrent additions, trash and restoration',()=>{
+ const {send,login}=start(),id='1:baseline',key='a'.repeat(32);
+ const data={id,key,version:0,value:{date:'2027-01-05',activityProgress:'Sesi 1',updates:'dua\nbaris',expectedOutput:'Modul',outputProgress:'Draf',nextSteps:'Telaah'}};
+ assert.equal(send('saveMinute',data).code,'AUTH');login();
+ const a=send('saveMinute',data);assert.equal(a.state.minutes[key].updates,'dua\nbaris');
+ assert.equal(a.state.items[id],undefined);
+ const b=send('saveMinute',{...data,key:'b'.repeat(32),revision:0});
+ assert.equal(Object.keys(b.state.minutes).length,2);
+ assert.equal(send('saveMinute',data).code,'STALE');
+ const c=send('saveMinute',{...data,version:1,value:{...data.value,updates:'baru'}});
+ assert.equal(c.state.minutes[key].updates,'baru');
+ assert.equal(send('saveMinute',{...data,version:1}).code,'STALE');
+ assert.equal(send('saveMinute',{...data,version:3,id:'1:stakeholder'}).ok,false);
+ assert.equal(send('saveMinute',{...data,version:3,value:{date:'2027-02-29',updates:'x'}}).ok,false);
+ assert.equal(send('saveMinute',{...data,version:3,value:{date:'2027-02-28'}}).ok,false);
+ assert.equal(send('saveMinute',{...data,version:3,value:{...data.value,updates:'x'.repeat(1601)}}).ok,false);
+ assert.equal(send('delete',{id}).ok,true);
+ assert.equal(send('saveMinute',{...data,version:3}).ok,false);
+ assert.equal(send('restore',{id}).state.minutes[key].updates,'baru');
+ assert.equal(Object.keys(login().state.minutes).length,2);
+});
+test('Manual risk numbers remain stable, validate deadlines and scope; protect simultaneous edits',()=>{
+ const {send,login}=start(),key='f'.repeat(32),value={category:'Bottleneck',issue:'A',cause:'B',followUp:'C',pic:'Tim',deadline:'2028-02-29',year:'4'};
+ const data={key,version:0,value};
+ assert.equal(send('saveRisk',data).code,'AUTH');login();
+ for(const bad of [{deadline:'2027-02-29'},{year:'5'},{category:''},{issue:'   '}]){
+  assert.equal(send('saveRisk',{...data,value:{...value,...bad}}).ok,false);
+ }
+ assert.equal(send('saveRisk',data).state.risks[key].number,1);
+ const other='b'.repeat(32);
+ assert.equal(send('saveRisk',{...data,key:other,value:{...value,year:''}}).state.risks[other].number,2);
+ const edit=send('saveRisk',{...data,version:1,value:{...value,pic:'YKDA'}});
+ assert.equal(edit.state.risks[key].number,1);assert.equal(edit.state.risks[key].pic,'YKDA');
+ assert.equal(send('saveRisk',{...data,version:1}).code,'STALE');
+ assert.equal(login().state.risks[key].pic,'YKDA');
+});

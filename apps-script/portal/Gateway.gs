@@ -246,7 +246,7 @@ function uniqueFolder_(parent,names) {
 }
 // Single-account WAVES project. Paste this entire file as the only script.
 // Set WAVES_TEAM_PASSWORD in private Script Properties. The previous upload code is not used.
-function doGet(){return respond_({service:'WAVES',version:3,loginRequired:true});}
+function doGet(){return respond_({service:'WAVES',version:4,loginRequired:true});}
 function respond_(body){return ContentService.createTextOutput(JSON.stringify(body)).setMimeType(ContentService.MimeType.JSON);}
 function require_(ok,message,code){if(!ok)throw {reason:message||'Data tidak valid.',code:code||'INVALID'};}
 function clean_(v,limit,required){
@@ -388,7 +388,52 @@ function uploadTeam_(s,p,props){
   require_(file&&file.getId()&&file.getName()===name&&file.getSize()===n,'Periksa folder Drive sebelum mengulang pengiriman.');
   (s.evidence[p.id]||(s.evidence[p.id]=[])).push({key:randomId_(),kind:'file',name,folder:folderName,bytes:n,at:new Date().toISOString()});
 }
+// Notes and risks share the existing authenticated state. No private content in the static site.
+function meetingText_(v,max,required){
+  if(v==null)v='';
+  require_(typeof v==='string'&&v.length<=max&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v),'Periksa panjang atau format isian.');
+  v=v.trim().replace(/\r\n?/g,'\n');
+  require_(!required||v,'Lengkapi isian wajib.');
+  return v;
+}
+function saveJournal_(s,p){
+  const risk=p.action==='saveRisk',v=p.value,key=p.key;
+  require_(v&&typeof v==='object'&&typeof key==='string'&&/^[a-f0-9]{32}$/.test(key));
+  const group=risk?'risks':'minutes',list=s[group]||(s[group]={}),prev=list[key];
+  require_(Number.isSafeInteger(p.revision)&&p.revision>=0&&p.revision<=s.revision);
+  // Only merge concurrent changes to different records. Recheck the parent under the script lock.
+  require_(prev?prev.version===p.version&&p.revision>=prev.version:p.version===0,
+    'Catatan ini telah berubah. Salin isian Anda, lalu tutup dan sinkronkan sebelum mengedit kembali.','STALE');
+  const at=new Date().toISOString();
+  const common={key,createdAt:prev?prev.createdAt:at,updatedAt:at,version:s.revision+1};
+  if(risk){
+    const year=clean_(v.year,1),deadline=clean_(v.deadline,10);
+    require_(!year||/^[1-4]$/.test(year),'Tahun tidak valid.');
+    require_(!deadline||validDay_(deadline),'Tenggat tidak valid.');
+    const number=prev?prev.number:Object.keys(list).length+1;
+    list[key]={...common,number,year,category:clean_(v.category,100,true),issue:meetingText_(v.issue,1600,true),
+      cause:meetingText_(v.cause,1600),followUp:meetingText_(v.followUp,1600),pic:clean_(v.pic,160),deadline};
+  }else{
+    const id=p.id;
+    active_(s,id);
+    require_(!prev||prev.id===id,'Kegiatan untuk catatan ini sudah ditentukan.');
+    const date=clean_(v.date,10,true);
+    require_(validDay_(date),'Tanggal rapat tidak valid.');
+    const item={...common,id,date};
+    let filled=false;
+    for(const field of ['activityProgress','expectedOutput','outputProgress','updates','nextSteps']){
+      item[field]=meetingText_(v[field],1600);
+      if(item[field])filled=true;
+    }
+    require_(filled,'Isi minimal satu kolom notulensi.');
+    list[key]=item;
+  }
+}
+
 function mutateTeam_(s,p,props){
+  if(p.action==='saveRisk'||p.action==='saveMinute'){
+    saveJournal_(s,p);s.revision++;saveTeam_(props,s);return;
+  }
   require_(p.revision===s.revision,'Ada pembaruan dari tim. Muat ulang sebelum menyimpan kembali.','CONFLICT');
   switch(p.action){
     case 'save':savePlan_(s,p);break;

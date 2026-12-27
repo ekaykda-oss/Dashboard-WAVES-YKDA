@@ -7,3 +7,7 @@ Deployment berjalan atas nama pemilik. Hanya fungsi doPost yang menerima akses d
 Jadwal, progres, dan indeks lampiran dicatat bersama dalam dua salinan bergantian di Script Properties. Batas internal per salinan 200.000 karakter sesudah kompresi dan pengodean. Pantau kapasitas serta kuota Apps Script dan Drive. Berkas masuk ke Drive dalam folder induk kegiatan, atau folder stabil berdasarkan ID entri baru di tahun yang sesuai. Riwayat mencakup unggahan melalui portal ini. Portal tidak memberikan izin baca, membagikan berkas secara publik, atau menghapus berkas Drive. Tautan mengikuti izin pemilik. Penghapusan entri bisa dibatalkan lewat Sampah.
 
 Uji lokal dengan node --test tests/portal.test.js. Gunakan versi deployment baru pada alamat yang sama, periksa login dan keluar, lalu pastikan tautan lama upload.html menampilkan login. Pertahankan versi sebelumnya untuk pemulihan oleh pengelola. Jangan aktifkan kembali alur kode upload terpisah.
+
+## Catatan rapat dan risiko
+
+Versi 4 menambahkan minutes dan risks ke data bersama yang sama. Instalasi tidak perlu mengatur ulang data atau kredensial. Catatan rapat memiliki ID, tanggal, lima kolom teks, dan relasi ke ID kegiatan. Ringkasan dan Gantt tetap menggunakan progres numerik dari menu Isi progres. Memindahkan induk ke Sampah menyembunyikan catatan hingga induk dipulihkan. Risiko dicatat lintas tahun atau untuk satu tahun tertentu dengan nomor otomatis yang tetap. Tiap catatan memiliki versi agar suntingan bersamaan tidak saling menimpa.
