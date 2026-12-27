@@ -45,9 +45,19 @@ function minutesPanel(e){
 function historyDrawer(e){
  const list=notesFor(e.id);
  const entries=list.map(m=>'<section class="minute-entry"><div class="meeting-head"><h3>'+esc(dateText(m.date))+'</h3>'+
- btn('editMinute:'+m.key,icon('edit',16)+'Edit','border','Edit notulensi '+dateText(m.date))+'</div>'+
+ '<div class="actions wrap">'+btn('editMinute:'+m.key,icon('edit',16)+'Edit','border','Edit notulensi '+dateText(m.date))+
+ btn('askDeleteMinute:'+m.key,icon('trash',16)+'Hapus','border danger','Hapus notulensi '+dateText(m.date))+'</div></div>'+
  '<small>Diperbarui '+esc(stamp(m.updatedAt))+'</small><dl>'+minuteFields.map(([k,label])=>'<dt>'+label+'</dt><dd>'+fmt(m[k])+'</dd>').join('')+'</dl></section>').join('');
  openDrawer('Riwayat rapat ('+list.length+')','<p class="crumb">'+esc(pathName(e))+'</p>'+btn('minute:'+e.id,icon('add',16)+'Tambah notulensi','primary')+entries);
+}
+function confirmMinuteDeletion(m){
+ const e=findRow(m.id);
+ const preview=minuteFields.map(([k])=>m[k]).find(Boolean)||'';
+ openDrawer('Hapus notulensi ini?','<p class="crumb">'+esc(pathName(e))+'</p><h3>'+esc(dateText(m.date))+'</h3>'+
+  '<p class="journal-help">'+esc(preview.length>180?preview.slice(0,180)+'…':preview)+'</p>'+
+  '<p>Notulensi ini akan dihapus permanen dari riwayat seluruh tim. Aktivitas dan notulensi lain tetap tersimpan.</p>'+
+  '<p class="err" role="alert"></p><div class="actions wrap">'+btn('history:'+e.id,'Batal','border')+
+  btn('deleteMinute:'+m.key,'Hapus notulensi','primary danger')+'</div>');
 }
 const multi=(key,label,value,hint,required=false)=>'<label>'+esc(label)+'<textarea rows="3" maxlength="1600" name="'+key+'" placeholder="'+attr(hint)+'" '+(required?'required':'')+'>'+esc(value)+'</textarea></label>';
 const formBottom=label=>'<p class="err" role="alert"></p><div class="actions wrap">'+saveButton(label)+btn('close','Batal','border')+'</div>';

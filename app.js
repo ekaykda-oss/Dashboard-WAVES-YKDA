@@ -118,7 +118,7 @@ async function commit(action,body,success){
   }
   if(action==='saveMinute')query='';
   applyState(reply.state);notify(success);
-  if(action==='saveMinute')historyDrawer(findRow(body.id));
+  if(action==='saveMinute'||action==='deleteMinute')historyDrawer(findRow(body.id));
   if(action==='file'||action==='link')detail(findRow(body.id),success);
  }catch(error){
   if(task!==epoch)return;
@@ -324,6 +324,11 @@ document.addEventListener('click',ev=>{
   case 'minute':return minuteEditor(e);
   case 'history':return historyDrawer(e);
   case 'editMinute':{const m=state.minutes[b];return minuteEditor(findRow(m.id),m)}
+  case 'askDeleteMinute':return confirmMinuteDeletion(state.minutes[b]);
+  case 'deleteMinute':{
+   const {id,key,version}=state.minutes[b];
+   return commit('deleteMinute',{id,key,version},'Notulensi dihapus.');
+  }
   case 'showNotes':case 'showPlan':{
    const scroller=$('.journal-table').parentElement;
    const firstNote=scroller.querySelector('.note-date');
