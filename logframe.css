@@ -1,0 +1,69 @@
+/* Workbook navigation and table controls are outside the imported sheet. */
+.eu-load{padding:44px var(--p);text-align:center;color:#386168}
+.eu-nav,.eu-tools,.eu-bar,.eu-count,.eu-lost{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.eu-nav{padding:0 var(--p);background:#f4f8f8;gap:4px 22px;border-bottom:1px solid #d7e4e4}
+.eu-nav button{min-height:54px;border-bottom:3px solid transparent;padding:10px 2px 7px;color:#4b656c;font-size:.9rem;font-weight:600}
+.eu-nav button[aria-pressed=true]{color:#055d69;border-color:#057484}
+.eu-nav button:hover{color:#9c2350}
+.eu-about{padding:18px var(--p) 0}
+.eu-title,.eu-subtitle,.eu-foot{display:block;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;max-width:100%;line-height:1.5}
+.eu-about svg{vertical-align:middle;color:#49737c;margin-inline-start:9px}
+.eu-title{font-weight:700;font-size:1.03rem;color:#173755}
+.eu-subtitle,.eu-foot,.eu-help{font-size:.84rem;line-height:1.58;color:#51636a}
+.eu-subtitle{margin-top:5px;font-style:italic}
+.eu-help{padding:12px var(--p);margin:0}
+.eu-bar{padding:14px var(--p);justify-content:space-between}
+.eu-count,.eu-bar button{font-size:.85rem}
+.eu-count{color:#3f6269;font-variant-numeric:tabular-nums}
+.eu-bar .actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.eu-bar button{min-height:36px}
+#euGrid{max-height:clamp(340px,65svh,920px);overflow:auto;position:relative;isolation:isolate;scroll-padding:100px 14px 20px 160px;scrollbar-color:#97afba #edf3f6;border-block:1px solid #cbd6e0}
+#euGrid:focus-visible{outline:2px solid #057484;outline-offset:-2px}
+.eu-table{border-collapse:separate;border-spacing:0;table-layout:fixed;color:#15212e;white-space:normal;font-size:.86rem;font-variant-numeric:tabular-nums}
+.eu-table th,.eu-table td{position:relative;white-space:pre-wrap;padding:0;vertical-align:top;overflow-wrap:anywhere;border:0;border-right:1px solid #b6c4d5;border-bottom:1px solid #b6c4d5;background:white}
+.eu-table thead th{background:#1f3864;color:#fff;position:sticky;top:0;z-index:4;vertical-align:middle;border-color:#536b91;font-weight:650;text-align:center}
+.eu-table .eu-num{position:sticky;left:0;text-align:center;vertical-align:middle;z-index:3}
+.eu-table tbody .eu-num{background:#f0f5f8;color:#486178}
+.eu-table thead .eu-num{z-index:6}
+.eu-num button{width:100%;padding-block:15px;gap:3px;font-size:.8rem}
+.eu-table .eu-code{position:sticky;left:60px;z-index:2;box-shadow:2px 0 3px #23375914}
+.eu-table thead .eu-code{z-index:5}
+.eu-table .f3{background:#fff2cc}
+.eu-table .f5{background:#d9e1f2}
+.eu-table .f6{background:#fce4d6}
+.eu-table .f7{background:#e2efda}
+.eu-table .mid{vertical-align:middle}
+.eu-table .cen{text-align:center}
+.eu-table .b{font-weight:700}
+.eu-table .i{font-style:italic}
+.eu-head,.eu-cell{display:block;width:100%;min-height:48px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;text-align:inherit;font:inherit;line-height:1.52;color:inherit}
+.eu-head{line-height:1.35;padding:8px 9px 12px}
+.eu-head span{display:flex;gap:6px;align-items:center;justify-content:center;font-size:.7rem;color:#c4d6f5;font-weight:500;margin-bottom:4px}
+.eu-head:hover{background:#294979;color:white}
+.eu-cell::after,.eu-num button::after{content:"";position:absolute;inset:0}
+.eu-table td:hover,.eu-table td:focus-within,.eu-table tbody th:hover{box-shadow:inset 0 0 0 2px #137781}
+.eu-table button:focus-visible{outline-offset:-3px}
+.eu-cell.is-blank:hover::before,.eu-cell.is-blank:focus-visible::before{content:"+";color:#056676;font-weight:600}
+.eu-noted::before{content:"";position:absolute;top:0;right:0;border:6px solid transparent;border-top-color:#a91f58;border-right-color:#a91f58}
+.eu-note{position:relative;z-index:1;color:#8d1444;font-weight:650;font-size:.8rem;margin:0 11px 10px;padding:5px 8px;border-radius:6px;background:white}
+.eu-tools{margin:16px 0;border-block:1px solid #e2ebed;padding-block:15px}
+.eu-lost{justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.eu-lost span{flex:1;min-width:96px;overflow-wrap:anywhere}
+.eu-del,.eu-del:hover{color:#9f1949}
+#euForm .eu-sheet{font-weight:600;color:#086572;margin:0 0 18px}
+#euForm label,#euForm p{overflow-wrap:anywhere}
+#euForm .text{margin:0 12px 14px 0}
+#euForm[data-op=hide] .primary{background:#a41b49;border-color:#a41b49}
+@media(max-width:720px){
+ .eu-nav{gap:0 14px;padding-block:6px}
+ .eu-nav button{min-height:39px;font-size:.82rem}
+ .eu-nav svg{display:none}
+ .eu-about{padding-top:12px}.eu-title{font-size:.94rem}
+ .eu-table .eu-code{position:relative;left:auto;z-index:auto}
+ .eu-table thead .eu-code{position:sticky;top:0;z-index:4}
+ #euGrid{scroll-padding-left:60px}
+ .eu-bar .actions{gap:6px}.eu-bar button{padding-inline:9px}
+}
+.eu-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.eu-table .eu-code .eu-cell,.eu-table .eu-code .eu-head{padding-inline:7px}
+.eu-table button:active{transform:none}

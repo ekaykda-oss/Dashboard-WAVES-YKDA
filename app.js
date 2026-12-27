@@ -22,7 +22,7 @@ function openDrawer(title,body){
  if(!dialog.open)dialog.showModal();
  dialog.scrollTop=0;
 }
-const tags={home:'Ringkasan',list:'Aktivitas',risks:riskTitle,calendar:'Kalender',gantt:'Gantt chart',chart:'Capaian',folder:'Dokumen',trash:'Sampah'};
+const tags={home:'Ringkasan',list:'Aktivitas',logframe:'Logframe EU',risks:riskTitle,calendar:'Kalender',gantt:'Gantt chart',chart:'Capaian',folder:'Dokumen',trash:'Sampah'};
 const types={program:'Program',subprogram:'Subprogram',activity:'Aktivitas',subactivity:'Subaktivitas'};
 const children={root:['activity','program'],program:['subprogram','activity'],subprogram:['activity'],activity:['subactivity'],subactivity:[]};
 const years=ProgramSchedule.years;
@@ -53,7 +53,7 @@ function resetLogin(message=''){
  epoch++;session='';expires=0;working=syncing=false;clearTimeout(timer);
  if(dialog.open)dialog.close();
  dialog.innerHTML=root.innerHTML='';root.hidden=true;$('#welcome').hidden=false;
- state=catalog=null;historyById.clear();rows=[];legacy=[];page='home';year=query=programFilter='';now=jakarta();cal=now.slice(0,7);selected=now;
+ euClear();state=catalog=null;historyById.clear();rows=[];legacy=[];page='home';year=query=programFilter='';now=jakarta();cal=now.slice(0,7);selected=now;
  programAgenda='span';programAgendaView='month';document.body.className='';document.title='Masuk · WAVES YKDA';
  $('#signIn').reset();$('#password').type='password';eye();$('#feedback').textContent=message;$('#toast').textContent='';
  if(old)rpc('logout',{},old).catch(()=>{});
@@ -81,6 +81,7 @@ $('#signIn').onsubmit=async event=>{
   $('#signIn').reset();$('#password').type='password';eye();$('#welcome').hidden=true;root.hidden=false;
   applyState(reply.state);timer=setTimeout(()=>resetLogin('Sesi telah berakhir. Silakan masuk kembali.'),Math.max(0,expires-Date.now()));
   const params=new URLSearchParams(location.search);
+  if(params.get('open')==='logframe')navigate('logframe');
   if(params.get('open')==='upload'){upload(params.get('activity'));history.replaceState(null,'',location.pathname)}
  }catch(error){if(task===epoch){resetLogin(error.message);$('#username').focus()}}
  finally{working=false;$('#enter').disabled=false;$('#enter').innerHTML='Masuk <span aria-hidden="true">→</span>'}
@@ -102,7 +103,7 @@ async function sync(explicit=false){
 async function commit(action,body,success){
  if(!checkSession()||working)return;
  working=true;
- const task=epoch,formButtons=[...dialog.querySelectorAll('button')];
+ const task=epoch,formButtons=[...dialog.querySelectorAll(action==='logframe'?'button,textarea,input,select':'button')];
  formButtons.forEach(el=>el.disabled=true);
  const msg=dialog.querySelector('.err');
  if(msg)msg.textContent=action==='file'?'Mengunggah berkas…':'Menyimpan…';
@@ -122,6 +123,7 @@ async function commit(action,body,success){
  }catch(error){
   if(task!==epoch)return;
   if(error.code==='AUTH')resetLogin(error.message);
+  else if(error.code==='CONFLICT'&&action==='logframe')errorMessage(error.message);
   else if(error.code==='CONFLICT'){dialog.close();notify(error.message);working=false;await sync()}
   else errorMessage(error.message);
  }finally{if(task===epoch){working=false;formButtons.forEach(el=>el.disabled=false)}}
@@ -229,11 +231,14 @@ function content(){
  if(page==='calendar')return programCalendar(programFilter);
  if(page==='folder')return documents(items);
  if(page==='trash')return trashPage();
+ if(page==='logframe')return euPage();
  if(page==='risks')return riskPage();
  const visible=filteredActivities(items);
  return (page==='chart'?byYear():'')+panel(page==='chart'?'Progres per kegiatan':query?'Hasil pencarian · '+esc(query):'Program dan aktivitas',programRows(visible,true,'Tidak ada kegiatan yang sesuai.',page==='list'),'<div class="actions wrap">'+scopeControl(programFilter)+btn('scheduleNew',icon('add')+'Tambah','primary')+'</div>');
 }
 function render(){
+ const oldGrid=page==='logframe'?$('#euGrid'):null;
+ const keepGrid=oldGrid?.dataset?.index===String(euIndex)&&oldGrid.dataset.search===query;
  const heading=year?'Tahun '+year:tags[page];
  document.title=heading+' · WAVES YKDA';
  root.innerHTML='<aside>'+logo+'<div class="navlabel">MENU UTAMA</div><nav>'+
@@ -242,10 +247,14 @@ function render(){
  years.map(y=>btn('year:'+y,icon('folder')+'Tahun '+y+'<span class="tail">'+icon('right',16)+'</span>',year===y?'active':'')).join('')+
  '</nav><div class="sidebottom">'+btn('nav:trash',icon('trash')+'Sampah',!year&&page==='trash'?'active':'')+'</div></aside><div data-action="menu" class="shade"></div>'+
  '<div class="workspace"><header>'+ico('menu','menu','Buka atau tutup navigasi')+
- '<form id="search" role="search">'+icon('search')+'<input name="q" maxlength="150" autocomplete="off" aria-label="Cari data" placeholder="'+(page==='risks'&&!year?'Cari risiko, kategori, PIC…':'Cari kegiatan, notulensi, PIC…')+'" value="'+attr(query)+'"></form>'+
+ '<form id="search" role="search">'+icon('search')+'<input name="q" maxlength="150" autocomplete="off" aria-label="Cari data" placeholder="'+(page==='logframe'?'Cari di lembar aktif…':page==='risks'&&!year?'Cari risiko, kategori, PIC…':'Cari kegiatan, notulensi, PIC…')+'" value="'+attr(query)+'"></form>'+
  '<div class="tools"><span class="today">'+icon('calendar',18)+dateText(now)+'</span>'+ico('sync','sync','Sinkronkan data')+
  '<div class="vline"></div><span class="acc"><strong>WAVES</strong><small>Akun tim</small></span>'+btn('logout',icon('exit',17)+'Keluar','border')+'</div></header>'+
  '<main id="main"><div class="intro"><h1>'+esc(heading)+'</h1>'+btn('csv',icon('download',16)+'Ekspor CSV','border')+'</div>'+content()+'</main></div>';
+ if(keepGrid){
+  const grid=$('#euGrid');
+  if(grid){grid.scrollLeft=oldGrid.scrollLeft;grid.scrollTop=oldGrid.scrollTop}
+ }
 }
 function navigate(k,y='',scope='',search=''){
  page=k;year=y;programFilter=scope;query=search;document.body.classList.remove('open');
@@ -295,16 +304,19 @@ function deletion(e){
 }
 function csv(){
  const items=programItems(year||programFilter);
- const lines=journalExport(page==='list'?filteredActivities(items):items).map(row=>row.map(value=>{
+ if(page==='logframe'&&!euBook)return notify('Tunggu hingga lembar selesai dimuat.');
+ const data=page==='logframe'?euCsv():journalExport(page==='list'?filteredActivities(items):items);
+ const lines=data.map(row=>row.map(value=>{
   const v=String(value??'');return '"'+(/^\s*[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"';
  }).join(',')).join('\r\n');
- const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\uFEFF',lines],{type:'text/csv'}));link.download='WAVES-'+(page==='risks'?'Risiko-':page==='list'?'Aktivitas-':'')+now+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\uFEFF',lines],{type:'text/csv'}));link.download='WAVES-'+(page==='logframe'?euBook[euIndex].name+'-':page==='risks'?'Risiko-':page==='list'?'Aktivitas-':'')+now+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
 }
 document.addEventListener('click',ev=>{
  const value=ev.target.closest('[data-action]')?.dataset.action;
  if(!value||!checkSession()||working)return;
  const [action,b,c]=value.split(':'),id=b+':'+c,e=findRow(id);
  switch(action){
+  case 'eu':return euAction(...value.split(':').slice(1));
   case 'nav':return navigate(b,'',b==='home'?'':year||'');
   case 'newRisk':return riskEditor();
   case 'editRisk':return riskEditor(state.risks[b]);
@@ -373,6 +385,8 @@ document.addEventListener('submit',async ev=>{
  if(form.id==='signIn'||!checkSession()||working)return;
  const field=k=>form.elements.namedItem(k).value.trim();
  try{
+  if(form.id==='euForm')return euSave(form);
+  if(form.id==='search'&&page==='logframe')return navigate('logframe','','',field('q'));
   if(form.id==='search')return navigate(page==='risks'&&!year?'risks':'list','',page==='risks'?programFilter:'',field('q'));
   if(form.id==='minuteForm'||form.id==='riskForm')return saveJournalForm(form,field);
   if(form.id==='plan'){
