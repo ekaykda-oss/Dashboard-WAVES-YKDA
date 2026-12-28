@@ -8,14 +8,67 @@ const trainingAttachment=()=>L('Dokumen pendukung','Supporting documents');
 const trainingHeadings=()=>[L('Kode Kegiatan','Activity Code'),L('Nama Kegiatan','Activity Name'),
  L('Tanggal Kegiatan','Activity Date'),'Target',L('Progres','Progress'),'Achievement',L('Jenis Kelamin','Gender'),trainingAttachment()];
 const trainingRate=r=>r.achievement??(r.target>0?100*r.progress/r.target:null);
-const trainingPct=r=>trainingRate(r)==null?'—':number(trainingRate(r),2)+'%';
+const trainingPercent=value=>value==null?'—':number(value,2)+'%';
+const trainingPct=r=>trainingPercent(trainingRate(r));
 const trainingURL=f=>/^[a-zA-Z0-9_-]+$/.test(f.driveId||'')?'https://drive.google.com/file/d/'+f.driveId+'/view':'';
-function trainingList(){
- const q=query.toLocaleLowerCase(locale());
- return Object.values(state.trainings||{}).filter(r=>(!programFilter||r.year===programFilter)&&
+function trainingRows(scope){
+ return Object.values(state.trainings||{}).filter(r=>!scope||r.year===scope);
+}
+function trainingList(scope=programFilter,search=query){
+ const q=search.toLocaleLowerCase(locale());
+ return trainingRows(scope).filter(r=>!q||
   [r.code,r.name,r.date,dateText(r.date),trainingGender(r.gender),trainingPct(r),...r.files.map(f=>f.name)]
     .join(' ').toLocaleLowerCase(locale()).includes(q))
   .sort((a,b)=>b.date.localeCompare(a.date)||b.updatedAt.localeCompare(a.updatedAt)||a.key.localeCompare(b.key));
+}
+
+// Average the original percentages, never the rounded results of year or gender groups.
+// A missing automatic rate has no denominator. A manually entered zero is a result.
+function trainingStats(list){
+ let total=0,reported=0,target=0,progress=0,documents=0;
+ for(const row of list){
+  const rate=trainingRate(row);
+  if(Number.isFinite(rate)){total+=rate;reported++}
+  target+=row.target;
+  progress+=row.progress;
+  documents+=row.files.length;
+ }
+ return {count:list.length,reported,mean:reported?total/reported:null,target,progress,documents};
+}
+function trainingBreakdown(list,scope){
+ const h=trainingHeadings();
+ const headings=[tr('Tahun program'),h[1],h[2],h[6],h[3],h[4],'Achievement (%)'];
+ const body=list.map(r=>{
+  const cells=[trainingYear(r.year),'<strong>'+esc(r.code)+'</strong> '+esc(r.name),dateText(r.date),
+   trainingGender(r.gender),number(r.target),number(r.progress),
+   '<b>'+trainingPct(r)+'</b>'+(r.achievement==null?'':' <small>Manual</small>')];
+  return '<tr>'+cells.map((v,i)=>'<td data-label="'+attr(headings[i])+'">'+v+'</td>').join('')+'</tr>';
+ }).join('');
+ return '<details id="trainingBreakdown" data-scope="'+attr(scope)+'"><summary>'+L('Rincian per pelatihan','Training breakdown')+' ('+number(list.length)+')</summary>'+
+  table(headings,body,'ta-breakdown')+'</details>';
+}
+function trainingOverview(list,stats,scope){
+ const open=btn('trainingScope:'+scope,L('Buka tabel','Open table')+icon('right',16),'minor');
+ const heading='Training Achievement <span class="ta-scope">'+(scope?trainingYear(scope):tr('Semua tahun'))+'</span>';
+ if(!stats.count)return panel(heading,empty(L('Belum ada catatan pelatihan.','No training records yet.')),open,'ta-overview');
+ function result(label,s){
+  const rate=trainingPercent(s.mean);
+  const caption=s.count?number(s.reported)+tr(' dari ')+number(s.count)+L(' catatan memiliki nilai',' records with a value'):L('Belum ada catatan','No records');
+  return '<div class="ta-stat"><span>'+label+'</span><strong>'+rate+'</strong>'+
+   '<small>'+caption+'</small>'+
+   '<div class="ta-track" aria-hidden="true"><i style="width:'+Math.min(100,s.mean??0)+'%"></i></div>'+
+   '<small>Target <b>'+number(s.target)+'</b> · '+L('Progres','Progress')+' <b>'+number(s.progress)+'</b></small></div>';
+ }
+ const cards='<div class="ta-groups">'+result(L('Rata-rata capaian','Average achievement'),stats)+
+  ['F','M'].map(g=>result(trainingGender(g),trainingStats(list.filter(r=>r.gender===g)))).join('')+'</div>';
+ const rule=L('Setiap baris dengan persentase dihitung sekali. Nilai manual menggantikan hasil otomatis. Tanda — berarti belum ada nilai.',
+  'Each reported percentage counts once. A manual value replaces the calculated one. A dash means no value is available.');
+ return panel(heading,cards+'<p class="ta-explain">'+rule+'</p>'+trainingBreakdown(list,scope),open,'ta-overview');
+}
+function trainingYearResult(scope){
+ const s=trainingStats(trainingList(scope,'')),rate=trainingPercent(s.mean);
+ const label='Training Achievement · '+trainingYear(scope)+' · '+rate;
+ return btn('trainingScope:'+scope,'<b>'+rate+'</b>'+icon('right',14),'ta-year-result',label);
 }
 function trainingExport(){
  return [[tr('Tahun program'),...trainingHeadings(),L('Metode','Method'),L('Tautan Drive','Drive links')],
@@ -26,7 +79,7 @@ function trainingPage(){
  const list=trainingList(),head=trainingHeadings();
  const male=list.reduce((n,r)=>n+(r.gender==='M'?r.progress:0),0);
  const female=list.reduce((n,r)=>n+(r.gender==='F'?r.progress:0),0);
- const summary='<div class="ta-totals">'+
+ const summary='<div class="ta-totals"><strong class="ta-average">'+L('Rata-rata capaian','Average achievement')+' <b>'+trainingPercent(trainingStats(list).mean)+'</b></strong>'+
   [[L('Total partisipasi','Total attendances'),male+female],[trainingGender('F'),female],[trainingGender('M'),male]]
    .map(([label,n])=>'<span>'+label+' <b>'+number(n)+'</b></span>').join('')+'</div>';
  const toolbar='<div class="actions wrap">'+scopeControl(programFilter)+btn('newTraining',icon('add')+trainingTitle(),'primary')+'</div>';

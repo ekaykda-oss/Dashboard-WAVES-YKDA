@@ -54,3 +54,47 @@ aside button[data-action="nav:training"]{white-space:normal;line-height:1.4;text
  .ta-auto output{margin-top:10px}
  .ta-form .actions .primary{flex:1}
 }
+
+/* Overview and annual drill-down share the same achievement values as the register. */
+.ta-overview,.ta-years,.ta-average{font-variant-numeric:tabular-nums}
+.ta-overview h2,.ta-year-result{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.ta-scope,.ta-average,.ta-year-result{border-radius:8px;background:#e8f4f2;color:#075862;padding:5px 10px;font-size:.83rem;font-weight:600;letter-spacing:0}
+.ta-year-result{display:inline-flex;min-height:34px;gap:4px}
+.ta-year-result:hover{background:#ceeae7}
+.ta-average b{font-size:1rem}
+.ta-groups{margin:0 var(--p);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.2vw,22px)}
+.ta-stat{display:grid;gap:5px;padding:15px 18px;min-width:0;border:1px solid #dce8e7;border-radius:12px;align-content:start;overflow-wrap:anywhere;color:#174d54;font-size:.875rem;font-weight:600;line-height:1.4}
+.ta-stat:first-child{background:#eff8f6;border-color:#d1e9e5}
+.ta-stat strong{font-size:clamp(1.42rem,2vw,1.9rem);line-height:1.2;color:#075965;letter-spacing:-.6px}
+.ta-stat small,.ta-explain{color:#53666b;font-size:.8rem}
+.ta-stat small b{color:#1e454b}
+.ta-track{height:6px;margin:5px 0;border-radius:5px;background:#dce8e7;overflow:hidden}
+.ta-track i{display:block;border-radius:inherit;height:100%;background:#076b76}
+.ta-stat:nth-child(2) .ta-track i{background:#a8265b}
+.ta-explain{margin:12px var(--p) 15px}
+#trainingBreakdown summary{color:#075965;padding-block:12px}
+#trainingBreakdown summary:hover{background:#f6fbfa}
+.ta-breakdown td:nth-child(2){white-space:normal;overflow-wrap:anywhere;min-width:155px;line-height:1.5}
+.ta-breakdown td strong{display:block;font-size:.79rem;color:#085f66}
+.ta-breakdown td:last-child,.ta-breakdown th:last-child,.ta-years th:last-child{color:#075965;background:#eff8f6}
+.ta-breakdown td small{display:block}
+.ta-years th{white-space:normal;line-height:1.4}
+@media(max-width:760px){
+ .ta-overview .panelhead{gap:8px}
+ .ta-overview .panelhead .minor{min-height:36px}
+ .ta-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .ta-stat{padding:12px;gap:4px}
+ .ta-stat:first-child{grid-column:1/-1}
+ .ta-stat small{font-size:.75rem}
+ .ta-breakdown thead,.ta-years thead{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}
+ #root :is(.ta-breakdown,.ta-years),#root :is(.ta-breakdown,.ta-years) tbody{display:block;width:100%}
+ #root :is(.ta-breakdown,.ta-years) tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:16px var(--p);border-top:1px solid var(--line)}
+ #root :is(.ta-breakdown,.ta-years) td{display:block;min-width:0;padding:0;border:0;white-space:normal;overflow-wrap:anywhere}
+ #root .ta-breakdown td:nth-child(2){grid-column:1/-1;grid-row:1}
+ #root .ta-years td:first-child{grid-column:1/-1}
+ #root .ta-years td:nth-child(2){grid-column:1}
+ #root :is(.ta-breakdown,.ta-years) td:last-child{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px;border-radius:8px;padding:6px 10px}
+ #root :is(.ta-breakdown,.ta-years) td[data-label]:before{display:block;content:attr(data-label);font-size:.76rem;font-weight:550;line-height:1.3;margin-bottom:3px;color:#47616a}
+ #root :is(.ta-breakdown,.ta-years) td:last-child:before{margin:0 auto 0 0}
+ .ta-year-result{padding:0 3px}
+}

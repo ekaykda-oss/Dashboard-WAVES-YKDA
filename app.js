@@ -169,19 +169,25 @@ function summary(items){
  return ManualProgress.summarize(list.map(e=>manualRecord(e.year,e)));
 }
 const metric=(name,value,foot,action)=>btn(action,'<span class="khead">'+esc(name)+'</span><b class="big">'+esc(value)+'</b><span class="kfoot">'+esc(foot)+'</span>','panel kpi');
-function overview(items){
+function overview(items,scope=''){
  const s=summary(items),docs=items.flatMap(e=>records(e.id));
+ // Keep this scope independent of the calendar and of the training table's search.
+ const trainings=trainingList(scope,''),stats=trainingStats(trainings);
  return '<div class="metrics">'+metric(tr('Progres aktivitas'),percent(s.mean),s.reported+tr(' dari ')+s.count+tr(' terisi'),'nav:chart')+
  metric(tr('Target tercapai'),s.reached,s.missing+tr(' belum diisi'),'nav:list')+
  metric(tr('Agenda terjadwal'),items.filter(e=>e.start).length,items.length+tr(' entri program'),'nav:calendar')+
- metric(tr('Dokumen & tautan'),docs.length,docs.filter(e=>e.kind==='link').length+tr(' tautan'),'nav:folder')+'</div>';
+ metric(tr('Dokumen & tautan'),docs.length+stats.documents,docs.filter(e=>e.kind==='link').length+tr(' tautan'),'nav:folder')+'</div>'+
+ trainingOverview(trainings,stats,scope);
 }
-const rule=()=>'<p class="desc">'+tr('Rata-rata memakai progres aktivitas yang sudah diisi, dengan batas 100% per aktivitas. Progres program dan subaktivitas ditampilkan terpisah agar tidak terhitung ganda.')+'</p>';
+const rule=()=>'<p class="desc">'+tr('Rata-rata memakai progres aktivitas yang sudah diisi, dengan batas 100% per aktivitas. Progres program dan subaktivitas ditampilkan terpisah agar tidak terhitung ganda.')+' '+
+ L('Kolom Training Achievement menampilkan rata-rata per baris, termasuk capaian di atas 100%.','Training Achievement averages the reported rows, including results above 100%.')+'</p>';
 function byYear(){
- return panel(tr('Capaian per tahun'),rule()+table([tr('Tahun program'),tr('Aktivitas'),tr('Sudah diisi'),tr('Tercapai'),tr('Rata-rata')],years.map(y=>{
+ const headings=[tr('Tahun program'),tr('Aktivitas'),tr('Sudah diisi'),tr('Tercapai'),L('Rata-rata aktivitas','Activity average'),'Training Achievement (%)'];
+ return panel(tr('Capaian per tahun'),rule()+table(headings,years.map(y=>{
   const s=summary(programItems(y));
-  return '<tr><td>'+btn('year:'+y,tr('Tahun ')+y,'text')+'</td><td>'+s.count+'</td><td>'+s.reported+'</td><td>'+s.reached+'</td><td>'+meter(s.mean)+' '+esc(percent(s.mean))+'</td></tr>';
- }).join('')));
+  const cells=[btn('year:'+y,tr('Tahun ')+y,'text'),s.count,s.reported,s.reached,meter(s.mean)+' '+esc(percent(s.mean)),trainingYearResult(y)];
+  return '<tr>'+cells.map((cell,i)=>'<td data-label="'+attr(headings[i])+'">'+cell+'</td>').join('')+'</tr>';
+ }).join(''),'ta-years'));
 }
 function programRowActions(e){
  const action=(verb,symbol,label)=>btn(verb+':'+e.id,icon(symbol,18),'schedule-action schedule-action--'+symbol,label);
@@ -235,7 +241,7 @@ function filteredActivities(items){
 }
 function content(){
  const items=programItems(year||programFilter);
- if(year)return overview(items)+panel(tr('Rencana Tahun ')+year,programRows(items,false,undefined,true),'<div class="actions wrap">'+btn('scheduleNew:'+year,icon('add')+tr('Tambah program / aktivitas'),'primary')+btn('yearDocs:'+year,icon('folder')+tr('Dokumen'),'border')+'</div>')+programCalendar(year);
+ if(year)return overview(items,year)+panel(tr('Rencana Tahun ')+year,programRows(items,false,undefined,true),'<div class="actions wrap">'+btn('scheduleNew:'+year,icon('add')+tr('Tambah program / aktivitas'),'primary')+btn('yearDocs:'+year,icon('folder')+tr('Dokumen'),'border')+'</div>')+programCalendar(year);
  if(page==='home')return (legacy.length?panel(tr('Data dari versi sebelumnya'),'<p class="desc">'+tr('Ada ')+legacy.length+tr(' catatan lokal yang belum dibagikan. Periksa dahulu sebelum mengimpornya ke akun tim.')+'</p>',btn('review',tr('Tinjau data'),'border')):'')+overview(rows)+byYear()+programCalendar(programFilter);
  if(page==='gantt')return programGantt(programFilter);
  if(page==='calendar')return programCalendar(programFilter);
@@ -248,6 +254,8 @@ function content(){
  return (page==='chart'?byYear():'')+panel(page==='chart'?tr('Progres per kegiatan'):query?tr('Hasil pencarian · ')+esc(query):tr('Program dan aktivitas'),programRows(visible,true,tr('Tidak ada kegiatan yang sesuai.'),page==='list'),'<div class="actions wrap">'+scopeControl(programFilter)+btn('scheduleNew',icon('add')+tr('Tambah'),'primary')+'</div>');
 }
 function render(){
+ const breakdown=$('#trainingBreakdown');
+ const keepTraining=breakdown?.open&&breakdown.dataset.scope===year;
  const oldGrid=page==='logframe'?$('#euGrid'):null;
  const keepGrid=oldGrid?.dataset?.index===String(euIndex)&&oldGrid.dataset.search===query;
  const heading=year?tr('Tahun ')+year:tags[page];
@@ -262,6 +270,7 @@ function render(){
  '<div class="tools"><span class="today">'+icon('calendar',18)+dateText(now)+'</span>'+ico('sync','sync',tr('Sinkronkan data'))+
  '<div class="vline"></div><span class="acc"><strong>WAVES</strong><small>'+tr('Akun tim')+'</small></span>'+languagePicker()+btn('logout',icon('exit',17)+'<span class="logout-name">'+L('Keluar','Log out')+'</span>','border',L('Keluar','Log out'))+'</div></header>'+
  '<main id="main"><div class="intro"><h1>'+esc(heading)+'</h1>'+btn('csv',icon('download',16)+tr('Ekspor CSV'),'border')+'</div>'+content()+'</main></div>';
+ if(keepTraining&&$('#trainingBreakdown'))$('#trainingBreakdown').open=true;
  if(keepGrid){
   const grid=$('#euGrid');
   if(grid){grid.scrollLeft=oldGrid.scrollLeft;grid.scrollTop=oldGrid.scrollTop}
@@ -332,6 +341,7 @@ document.addEventListener('click',ev=>{
   case 'eu':return euAction(...value.split(':').slice(1));
   case 'nav':return navigate(b,'',b==='home'?'':year||'');
   case 'newTraining':return trainingForm();
+  case 'trainingScope':return navigate('training','',b||'');
   case 'editTraining':return trainingForm(state.trainings[b]);
   case 'trainingFiles':return trainingFiles(state.trainings[b]);
   case 'trainingReset':return navigate('training','',programFilter);
