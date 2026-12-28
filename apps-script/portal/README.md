@@ -1,6 +1,6 @@
 # Portal tim WAVES
 
-Gunakan Gateway.gs sebagai satu-satunya kode pada deployment Apps Script yang melayani cabang gh-pages. Kode ini menggantikan layanan upload lama di direktori induk. Pertahankan lokasi Drive dan zona waktu Asia/Jakarta. Simpan WAVES_TEAM_PASSWORD, WAVES_MAIN_FOLDER_ID, dan WAVES_UPLOAD_ENABLED di Script Properties privat milik pengelola. Atur WAVES_UPLOAD_ENABLED ke true hanya setelah memeriksa folder tujuan. Jangan terbitkan kredensial, data tim, ID induk, atau hasil ekspor.
+Gunakan Gateway.gs sebagai satu-satunya kode pada deployment Apps Script yang melayani cabang gh-pages. Kode ini menggantikan layanan upload lama di direktori induk. Pertahankan lokasi Drive dan zona waktu Asia/Jakarta. Simpan WAVES_TEAM_VERIFIER, WAVES_MAIN_FOLDER_ID, dan WAVES_UPLOAD_ENABLED di Script Properties privat milik pengelola. Atur WAVES_UPLOAD_ENABLED ke true hanya setelah memeriksa folder tujuan. Jangan terbitkan kredensial, data tim, ID induk, atau hasil ekspor.
 
 Deployment berjalan atas nama pemilik. Hanya fungsi doPost yang menerima akses data tim. Permintaan selain login memerlukan token sesi. Sesi disimpan di memori tab dan cache skrip selama maksimal empat jam. Keluar menghapus token saat server menerima permintaan. Cache dapat kedaluwarsa lebih cepat. Lima kegagalan login membatasi akun bersama untuk sementara. Pengguna berbagi hak yang sama dan tindakan tidak dapat diatribusikan ke individu. Pilih kata sandi panjang dan unik. Perubahan kredensial berlaku untuk login baru.
 
@@ -17,3 +17,9 @@ Versi 4 menambahkan minutes dan risks ke data bersama yang sama. Instalasi tidak
 Versi 5 membaca satu berkas WAVES-Logframe-EU-v1.json dalam folder privat WAVES_MAIN_FOLDER_ID. Simpan nama, lokasi, ukuran dan isi berkas ini. Pemeriksaan SHA-256 melindungi relasi antara sel asal dan suntingan tim. Jalankan checkLogframe dari editor untuk menguji akses dan kesesuaian ketiga lembar sebelum menerapkan versi baru. Hanya jumlah sel yang masuk log.
 
 Sesi tim diperlukan untuk membaca sumber dan menyimpan perubahan. Nilai, susunan baris, kolom, dan daftar penghapusan disimpan per lembar dalam data bersama. Pemulihan mempertahankan ID sel dan riwayat suntingan terakhir. Menu ekspor mengunduh tampilan data lembar aktif ke CSV. Mengganti sumber dengan versi lain memerlukan pemetaan ulang ID dan pengujian migrasi terlebih dahulu. Excel asli tetap terpisah.
+
+## Versi 7
+
+Antarmuka menyimpan pilihan bahasa Indonesia atau Inggris di perangkat. Label Target Output memakai kunci expectedOutput yang sama. Persentase per rapat disimpan sebagai bilangan bulat 10 hingga 100 dalam kelipatan 10 atau null untuk nilai kosong. Teks progres lama disimpan sebagai legacyProgress saat catatan disunting. Nilai laporan kegiatan dan Gantt tetap terpisah.
+
+Akun tetap satu. Simpan hanya verifikator di WAVES_TEAM_VERIFIER pada Script Properties privat. Untuk membuatnya, jalankan loginProof dari language.js di lingkungan privat dengan kata sandi UTF-8 tanpa pemangkasan. Gunakan SHA-256 dari teks heksadesimal yang dihasilkan lalu simpan hasilnya sebagai 64 digit heksadesimal kecil. Jangan masukkan nilai apa pun dari proses ini dalam Git, log atau URL. Properti kata sandi lama tidak digunakan. Versi 7 memakai ruang kunci sesi baru agar sesi versi terdahulu tidak berlaku lagi.

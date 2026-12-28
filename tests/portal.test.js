@@ -1,11 +1,11 @@
 const fs=require('node:fs'),test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),z=require('node:zlib'),crypto=require('node:crypto');
 const script=fs.readFileSync(__dirname+'/../apps-script/portal/Gateway.gs','utf8');
 function start(){
- const secret=crypto.randomUUID(),props={WAVES_TEAM_PASSWORD:secret,WAVES_UPLOAD_ENABLED:'true'},cache=new Map(),files=[];
+ const secret=crypto.randomBytes(32).toString('hex'),props={WAVES_TEAM_VERIFIER:crypto.createHash('sha256').update(secret).digest('hex'),WAVES_UPLOAD_ENABLED:'true'},cache=new Map(),files=[];
  const blob=b=>({getBytes:()=>Buffer.from(b),getDataAsString:()=>Buffer.from(b).toString()});
  const folders=path=>({getFoldersByName:name=>{let more=!name.startsWith('Year ');return {hasNext:()=>more,next:()=>{more=false;return folders(path+'/'+name)}}},getFilesByName:()=>({hasNext:()=>false}),createFile(b){files.push(path);return {getName:()=>b.name,getId:()=>1,getSize:()=>b.getBytes().length}}});
  const context=vm.createContext({
-  Utilities:{getUuid:()=>crypto.randomUUID(),newBlob:(b,t,name)=>({...blob(b),name}),formatDate:()=>new Date().toISOString().slice(0,10),gzip:b=>blob(z.gzipSync(b.getBytes())),ungzip:b=>blob(z.gunzipSync(b.getBytes())),base64Decode:s=>Buffer.from(s,'base64'),base64Encode:b=>b.toString('base64'),base64DecodeWebSafe:s=>Buffer.from(s,'base64url')},
+  Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'UTF-8'},computeDigest:(algo,b)=>[...new Int8Array(crypto.createHash(algo).update(b).digest())],getUuid:()=>crypto.randomUUID(),newBlob:(b,t,name)=>({...blob(b),name}),formatDate:()=>new Date().toISOString().slice(0,10),gzip:b=>blob(z.gzipSync(b.getBytes())),ungzip:b=>blob(z.gunzipSync(b.getBytes())),base64Decode:s=>Buffer.from(s,'base64'),base64Encode:b=>b.toString('base64'),base64DecodeWebSafe:s=>Buffer.from(s,'base64url')},
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v,deleteProperty:k=>delete props[k],setProperties:entries=>Object.assign(props,entries)})},
   CacheService:{getScriptCache:()=>({get:k=>cache.get(k),put:(k,v)=>cache.set(k,v),remove:k=>cache.delete(k)})},
   LockService:{getScriptLock:()=>({tryLock:()=>true,hasLock:()=>true,releaseLock(){}})},
@@ -18,7 +18,7 @@ function start(){
   if(r.token)token=r.token;if(r.state)revision=r.state.revision;
   return r;
  };
- return {context,send,files,login:()=>send('login',{username:'WAVES',password:secret})};
+ return {context,send,files,login:()=>send('login',{username:'WAVES',proof:secret})};
 }
 test('Require a server session, reject legacy upload and revoke on logout',()=>{
  const {send,context,login}=start();
@@ -61,7 +61,7 @@ test('Import preserves scheduled activities and rejects an overwrite',()=>{
 });
 test('Shared meeting history survives edits, concurrent additions, trash and restoration',()=>{
  const {send,login}=start(),id='1:baseline',key='a'.repeat(32);
- const data={id,key,version:0,value:{date:'2027-01-05',activityProgress:'Sesi 1',updates:'dua\nbaris',expectedOutput:'Modul',outputProgress:'Draf',nextSteps:'Telaah'}};
+ const data={id,key,version:0,value:{date:'2027-01-05',activityProgress:10,updates:'dua\nbaris',expectedOutput:'Modul',outputProgress:'Draf',nextSteps:'Telaah'}};
  assert.equal(send('saveMinute',data).code,'AUTH');login();
  const a=send('saveMinute',data);assert.equal(a.state.minutes[key].updates,'dua\nbaris');
  assert.equal(a.state.items[id],undefined);
@@ -163,4 +163,32 @@ test('Logframe protects stable row and column IDs through insertion, deletion an
  const sheet=save(6,{op:'restore',axis:'col',id:col}).state.eu[2];
  assert.deepEqual(sheet.hidden,[]);assert.equal(sheet.values[id+'~'+col],'0%');
  assert.equal(sheet.values['head~'+col],'Header');
+});
+
+test('Meeting progress uses ten-point increments, preserves narratives, and does not overwrite project progress',()=>{
+ const {send,login,context}=start();login();
+ const key='7'.repeat(32),id='1:baseline';
+ const save=(activityProgress,version=0)=>send('saveMinute',{id,key,version,value:{date:'2027-03-05',activityProgress,expectedOutput:'Target'}});
+ for(const bad of [0,-10,1,15,'10','30%',true,50.1,110])assert.equal(save(bad).ok,false);
+ let version=0;
+ for(let n=10;n<=100;n+=10){
+  const r=save(n,version);assert.equal(r.state.minutes[key].activityProgress,n);
+  assert.equal(r.state.items[id],undefined);version=r.state.minutes[key].version;
+ }
+ const prev={key,id,version,createdAt:'2026-01-01',date:'2026-01-01',activityProgress:'Original narrative'};
+ const s={revision:version,items:{},minutes:{[key]:prev}};
+ context.saveJournal_(s,{action:'saveMinute',revision:version,version,id,key,value:{date:prev.date,activityProgress:40,expectedOutput:'Revised'}});
+ assert.equal(s.minutes[key].legacyProgress,prev.activityProgress);
+ assert.equal(s.minutes[key].activityProgress,40);assert.equal(s.minutes[key].expectedOutput,'Revised');
+ assert.equal(save('',version).state.minutes[key].activityProgress,null);
+});
+test('Old password payloads, verifier replay and old sessions cannot authenticate',()=>{
+ const {send,context,login}=start();
+ const verifier=context.PropertiesService.getScriptProperties().getProperty('WAVES_TEAM_VERIFIER');
+ assert.equal(send('login',{username:'WAVES',password:'previous'}).code,'DENIED');
+ assert.equal(send('login',{username:'WAVES',proof:verifier}).code,'DENIED');
+ const oldToken='a'.repeat(64);
+ context.CacheService.getScriptCache().put('portal-'+oldToken,String(Date.now()+10000));
+ assert.equal(send('sync',{token:oldToken}).code,'AUTH');
+ assert.ok(login().ok);
 });

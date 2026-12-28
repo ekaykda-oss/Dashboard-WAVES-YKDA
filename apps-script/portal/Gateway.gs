@@ -245,8 +245,8 @@ function uniqueFolder_(parent,names) {
   return found;
 }
 // Single-account WAVES project. Paste this entire file as the only script.
-// Set WAVES_TEAM_PASSWORD in private Script Properties. The previous upload code is not used.
-function doGet(){return respond_({service:'WAVES',version:6,loginRequired:true});}
+// Set WAVES_TEAM_VERIFIER in private Script Properties. The previous upload code is not used.
+function doGet(){return respond_({service:'WAVES',version:7,loginRequired:true});}
 function respond_(body){return ContentService.createTextOutput(JSON.stringify(body)).setMimeType(ContentService.MimeType.JSON);}
 function require_(ok,message,code){if(!ok)throw {reason:message||'Data tidak valid.',code:code||'INVALID'};}
 function clean_(v,limit,required){
@@ -256,11 +256,14 @@ function clean_(v,limit,required){
 }
 function randomId_(){return Utilities.getUuid().replace(/-/g,'');}
 function login_(p,props,cache,now){
-  const password=props.getProperty('WAVES_TEAM_PASSWORD');
-  require_(password && password.length>=4 && password.length<=128,'Akun belum dikonfigurasi.','CONFIG');
+  const verifier=props.getProperty('WAVES_TEAM_VERIFIER');
+  require_(verifier && /^[a-f0-9]{64}$/.test(verifier),'Akun belum dikonfigurasi.','CONFIG');
   let rate=JSON.parse(props.getProperty('TEAM_RATE')||'null')||{fail:0,until:0};
   require_(now>=rate.until,'Terlalu banyak percobaan. Coba kembali setelah '+Math.ceil((rate.until-now)/60000)+' menit.','LIMIT');
-  if(!(equalCode_(p.password,password) && p.username==='WAVES')){
+  const proof=typeof p.proof==='string'&&/^[a-f0-9]{64}$/.test(p.proof)?p.proof:'';
+  const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,proof,Utilities.Charset.UTF_8)
+    .map(n=>('0'+(n&255).toString(16)).slice(-2)).join('');
+  if(!(equalCode_(digest,verifier) && proof && p.username==='WAVES')){
     rate.fail++;
     if(rate.fail>=5)rate.until=now+Math.min(60,5*Math.pow(2,Math.floor((rate.fail-5)/3)))*60000;
     props.setProperty('TEAM_RATE',JSON.stringify(rate));
@@ -268,7 +271,7 @@ function login_(p,props,cache,now){
   }
   props.deleteProperty('TEAM_RATE');
   const token=randomId_()+randomId_(),expires=now+4*3600000;
-  cache.put('portal-'+token,String(expires),14400);
+  cache.put('portal7-'+token,String(expires),14400);
   return {token,expires};
 }
 function loadTeam_(props){
@@ -420,8 +423,16 @@ function saveJournal_(s,p){
     const date=clean_(v.date,10,true);
     require_(validDay_(date),'Tanggal rapat tidak valid.');
     const item={...common,id,date};
-    let filled=false;
-    for(const field of ['activityProgress','expectedOutput','outputProgress','updates','nextSteps']){
+    // Preserve historical narrative progress even after a percentage is added.
+    const old=prev&&prev.activityProgress;
+    const legacy=prev&&(prev.legacyProgress||(typeof old==='string'&&old&&!/^(?:[1-9]0|100)%$/.test(old)?old:''));
+    if(legacy)item.legacyProgress=legacy;
+    const pct=v.activityProgress;
+    require_(pct==null||pct===''||(Number.isInteger(pct)&&pct>=10&&pct<=100&&pct%10===0),
+      'Pilih progres rapat dalam kelipatan 10% dari 10% sampai 100%.');
+    item.activityProgress=typeof pct==='number'?pct:null;
+    let filled=item.activityProgress!==null||!!legacy;
+    for(const field of ['expectedOutput','outputProgress','updates','nextSteps']){
       item[field]=meetingText_(v[field],1600);
       if(item[field])filled=true;
     }
@@ -538,7 +549,7 @@ function doPost(e){
     require_(e&&e.postData&&/^text\/plain(?:;|$)/i.test(e.postData.type)&&e.postData.contents.length<=MAX_POST,'Masuk melalui dashboard WAVES.','AUTH');
     const p=JSON.parse(e.postData.contents),cache=CacheService.getScriptCache(),props=PropertiesService.getScriptProperties();
     require_(p&&typeof p==='object'&&!Array.isArray(p));
-    const key='portal-'+p.token;
+    const key='portal7-'+p.token;
     if(p.action!=='login')require_(typeof p.token==='string'&&/^[a-f0-9]{64}$/.test(p.token)&&Number(cache.get(key))>Date.now(),'Silakan masuk kembali.','AUTH');
     lock=LockService.getScriptLock();
     require_(lock.tryLock(10000),'Server sibuk. Coba lagi.','BUSY');
