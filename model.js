@@ -1,9 +1,13 @@
 'use strict';
 const STATUS=['Belum diisi','Belum dimulai','Berjalan','Selesai'];
-const months=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-const monthNames='Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split(' ');
+let months,monthNames;
+function setMonthLabels(){
+ monthNames=(typeof uiLang!=='undefined'&&uiLang==='en'?'January February March April May June July August September October November December':'Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember').split(' ');
+ months=monthNames.map(m=>m.slice(0,3));
+}
+setMonthLabels();
 const sym=['#056676','#A91F58','#6AA7B2','#85254E','#C45687','#A89FA3'];
-const number=(n,dp=1)=>n.toLocaleString('id-ID',{maximumFractionDigits:dp});
+const number=(n,dp=1)=>n.toLocaleString(locale(),{maximumFractionDigits:dp});
 const percent=x=>x==null?'—':number(100*x,2)+'%';
 const unique=a=>[...new Set(a)];
 const pad=n=>String(n).padStart(2,'0');
@@ -11,7 +15,7 @@ const dateISO=d=>d.toISOString().slice(0,10);
 const jakarta=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jakarta'}).format(new Date());
 const dateText=x=> x?Number(x.slice(8))+' '+months[Number(x.slice(5,7))-1]+' '+x.slice(0,4):'—';
 const monthText=x=>monthNames[+x.slice(5)-1]+' '+x.slice(0,4);
-const stamp=x=>x?new Date(x).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'})+' WIB':'—';
+const stamp=x=>x?new Date(x).toLocaleString(locale(),{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'})+' WIB':'—';
 const status=x=>x==null?0:x===0?1:x>=1?3:2;
 const byDue=(a,b)=>(a.end||'z').localeCompare(b.end||'z')||a.row-b.row;
 const overdue=(t,today)=>t.end && t.end<today && t.value!==null && t.value<t.target;

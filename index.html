@@ -11,20 +11,20 @@
 <link rel="icon" href="ykda-mark.svg">
 
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="portal.css?v=5">
+<link rel="stylesheet" href="portal.css?v=7">
 <link rel="stylesheet" href="logframe.css?v=5">
 </head>
 <body>
 <section id="welcome" aria-labelledby="signTitle">
  <div class="login-side">
-  <div class="login-brand"><img src="ykda-mark.svg" width="49" height="45" alt=""><div><b>YKDA</b><span>Karya Dua Anyam Foundation</span></div></div>
+  <div class="login-top"><div class="login-brand"><img src="ykda-mark.svg" width="49" height="45" alt=""><div><b>YKDA</b><span>Karya Dua Anyam Foundation</span></div></div><div id="loginLanguage"></div></div>
   <form id="signIn" method="post">
-   <div class="eyebrow"><i></i> PORTAL TIM</div>
+   <div class="eyebrow"><i></i><span id="loginKicker">Portal tim</span></div>
    <h1 id="signTitle">Masuk ke WAVES</h1>
-   <p>Gunakan akun tim untuk mengakses kegiatan, notulensi, dan dokumen program.</p>
-   <label for="username">Nama pengguna</label>
+   <p id="loginInfo">Gunakan akun tim untuk membuka dasbor program.</p>
+   <label id="userLabel" for="username">Nama pengguna</label>
    <div class="box-field"><span id="person"></span><input id="username" name="username" spellcheck="false" autocapitalize="off" autocomplete="username" placeholder="Masukkan nama pengguna" required maxlength="80"></div>
-   <label for="password">Kata sandi</label>
+   <label id="passLabel" for="password">Kata sandi</label>
    <div class="box-field"><span id="lock"></span><input type="password" id="password" name="password" autocomplete="current-password" placeholder="Masukkan kata sandi" maxlength="128" required><button type="button" id="see" aria-label="Tampilkan kata sandi" aria-pressed="false"></button></div>
    <button id="enter" type="submit">Masuk <span aria-hidden="true">→</span></button>
    <div id="feedback" role="alert"></div>
@@ -33,19 +33,20 @@
   <small>© 2026 Karya Dua Anyam Foundation</small>
  </div>
  <figure class="login-photo">
-  <img src="waves-pesisir.webp" width="1600" height="1200" fetchpriority="high" alt="Dua pembudidaya merawat rumput laut di perairan dangkal">
+  <img src="waves-budidaya.webp" width="1536" height="2048" fetchpriority="high" alt="Perempuan menyiapkan rumput laut untuk dibudidayakan">
  </figure>
 </section>
 <div id="root" hidden></div>
 <dialog id="drawer" aria-labelledby="dialogtitle"></dialog>
 <div id="toast" role="status"></div>
 <script src="icons.js?v=3"></script>
-<script src="model.js?v=3"></script>
-<script src="manual-progress.js?v=3"></script>
-<script src="program-schedule.js?v=3"></script>
+<script src="language.js?v=7"></script>
+<script src="model.js?v=7"></script>
+<script src="manual-progress.js?v=7"></script>
+<script src="program-schedule.js?v=7"></script>
 <script src="upload-config.js"></script>
 <script src="upload.js?v=3"></script>
-<script src="journal.js?v=6"></script>
-<script src="logframe.js?v=5"></script>
-<script src="app.js?v=6"></script>
+<script src="journal.js?v=7"></script>
+<script src="logframe.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body></html>
