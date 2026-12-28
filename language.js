@@ -28,7 +28,7 @@ function updateLoginLabels(){
  $('#username').placeholder=L('Masukkan nama pengguna','Enter your username');
  $('#password').placeholder=L('Masukkan kata sandi','Enter your password');
  $('#enter').innerHTML=L('Masuk','Sign in')+' <span aria-hidden="true">→</span>';
- $('.login-photo img').alt=L('Perempuan menyiapkan rumput laut untuk dibudidayakan','Women preparing seaweed for cultivation');
+ $('.login-photo img').alt=L('Dua perempuan mengikat bibit rumput laut','Two women tying seaweed seedlings');
  eye();
 }
 function switchLanguage(code){
@@ -55,6 +55,13 @@ async function loginProof(password){
 }
 
 const english=Object.freeze({
+ "Data pelatihan berubah. Tutup formulir dan sinkronkan ulang.":"This training record has changed. Close the form and sync again.",
+ "Pelatihan tidak ditemukan.":"Training record not found.",
+ "Tahun pelatihan dengan dokumen tidak dapat diubah.":"You cannot change the year after documents have been added.",
+ "Tanggal pelatihan tidak valid.":"Invalid training date.",
+ "Pilih jenis kelamin.":"Select a gender.",
+ "Isi target dan progres dengan jumlah peserta yang valid.":"Enter valid participant counts for target and progress.",
+ "Periksa persentase pencapaian.":"Check the achievement percentage.",
  "Tutup": "Close",
  "Ringkasan": "Overview",
  "Aktivitas": "Activities",

@@ -1,6 +1,7 @@
 'use strict';
 // Shared 24px stroke grid
 const symbols = {
+ training:'M2 9l10-5 10 5-10 5zM6 11v5q6 5 12 0v-5M22 9v7',
  home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  list:'M9 6h12M9 12h12M9 18h12M3 5l1.3 1.5L6.5 4M3 11l1.3 1.5 2.2-2.5M3 17l1.3 1.5 2.2-2.5',
  calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 10h18M8 3v4M16 3v4M8 14h1M12 14h1M8 17h1M16 14h1',

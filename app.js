@@ -24,7 +24,7 @@ function openDrawer(title,body){
 }
 let tags,types;
 function setMenuLabels(){
- tags={home:tr('Ringkasan'),list:tr('Aktivitas'),logframe:'Logframe EU',risks:riskTitle,calendar:tr('Kalender'),gantt:'Gantt chart',chart:tr('Capaian'),folder:tr('Dokumen'),trash:tr('Sampah')};
+ tags={home:tr('Ringkasan'),list:tr('Aktivitas'),training:'Training Achievement',logframe:'Logframe EU',risks:riskTitle,calendar:tr('Kalender'),gantt:'Gantt chart',chart:tr('Capaian'),folder:tr('Dokumen'),trash:tr('Sampah')};
  types={program:'Program',subprogram:tr('Subprogram'),activity:L('Aktivitas','Activity'),subactivity:tr('Subaktivitas')};
 }
 setMenuLabels();
@@ -108,10 +108,10 @@ async function sync(explicit=false){
 async function commit(action,body,success){
  if(!checkSession()||working)return;
  working=true;
- const task=epoch,formButtons=[...dialog.querySelectorAll(action==='logframe'?'button,textarea,input,select':'button')];
+ const task=epoch,formButtons=[...dialog.querySelectorAll(action==='logframe'?'button,textarea,input,select':(action==='trainingFile'||action==='saveTraining')?'button,input:not(:disabled),select:not(:disabled)':'button')];
  formButtons.forEach(el=>el.disabled=true);
  const msg=dialog.querySelector('.err');
- if(msg)msg.textContent=action==='file'?tr('Mengunggah berkas…'):tr('Menyimpan…');
+ if(msg)msg.textContent=body.payload?tr('Mengunggah berkas…'):tr('Menyimpan…');
  try{
   const reply=await rpc(action,{...body,revision:state.revision});
   if(task!==epoch)return;
@@ -122,8 +122,13 @@ async function commit(action,body,success){
    if(body.value.year&&programFilter&&body.value.year!==programFilter)programFilter=body.value.year;
   }
   if(action==='saveMinute')query='';
+  if(action==='saveTraining'){
+   query='';
+   if(programFilter)programFilter=body.value.year;
+  }
   applyState(reply.state);notify(success);
   if(action==='saveMinute'||action==='deleteMinute')historyDrawer(findRow(body.id));
+  if(action==='trainingFile')trainingFiles(state.trainings[body.key]);
   if(action==='file'||action==='link')detail(findRow(body.id),success);
  }catch(error){
   if(task!==epoch)return;
@@ -216,7 +221,7 @@ function evidence(e){
 function documents(items){
  const list=items.filter(e=>records(e.id).length);
  return panel(tr('Riwayat dokumen & tautan'),list.length?list.map(e=>'<div class="pad records">'+btn('scheduleDetail:'+e.id,esc(pathName(e)),'schedule-title')+evidence(e)+'</div>').join(''):empty(tr('Belum ada dokumen atau tautan yang dicatat melalui portal.')),'<div class="actions wrap">'+scopeControl(programFilter)+btn('upload',icon('upload')+tr('Upload dokumen'),'primary')+'</div>')+
- panel(tr('Tujuan upload'),programRows(items,true));
+ trainingDocuments()+panel(tr('Tujuan upload'),programRows(items,true));
 }
 function trashPage(){
  const deleted=Object.entries(state.items).filter(([k,r])=>r.deleted&&r.trashRoot===k);
@@ -238,6 +243,7 @@ function content(){
  if(page==='trash')return trashPage();
  if(page==='logframe')return euPage();
  if(page==='risks')return riskPage();
+ if(page==='training')return trainingPage();
  const visible=filteredActivities(items);
  return (page==='chart'?byYear():'')+panel(page==='chart'?tr('Progres per kegiatan'):query?tr('Hasil pencarian · ')+esc(query):tr('Program dan aktivitas'),programRows(visible,true,tr('Tidak ada kegiatan yang sesuai.'),page==='list'),'<div class="actions wrap">'+scopeControl(programFilter)+btn('scheduleNew',icon('add')+tr('Tambah'),'primary')+'</div>');
 }
@@ -252,7 +258,7 @@ function render(){
  years.map(y=>btn('year:'+y,icon('folder')+tr('Tahun ')+y+'<span class="tail">'+icon('right',16)+'</span>',year===y?'active':'')).join('')+
  '</nav><div class="sidebottom">'+btn('nav:trash',icon('trash')+tr('Sampah'),!year&&page==='trash'?'active':'')+'</div></aside><div data-action="menu" class="shade"></div>'+
  '<div class="workspace"><header>'+ico('menu','menu',tr('Buka atau tutup navigasi'))+
- '<form id="search" role="search">'+icon('search')+'<input name="q" maxlength="150" autocomplete="off" aria-label="'+tr('Cari data')+'" placeholder="'+(page==='logframe'?tr('Cari di lembar aktif…'):page==='risks'&&!year?tr('Cari risiko, kategori, PIC…'):tr('Cari kegiatan, notulensi, PIC…'))+'" value="'+attr(query)+'"></form>'+
+ '<form id="search" role="search">'+icon('search')+'<input name="q" maxlength="150" autocomplete="off" aria-label="'+tr('Cari data')+'" placeholder="'+(page==='training'?L('Cari pelatihan, kode, dokumen…','Search training, code, documents…'):page==='logframe'?tr('Cari di lembar aktif…'):page==='risks'&&!year?tr('Cari risiko, kategori, PIC…'):tr('Cari kegiatan, notulensi, PIC…'))+'" value="'+attr(query)+'"></form>'+
  '<div class="tools"><span class="today">'+icon('calendar',18)+dateText(now)+'</span>'+ico('sync','sync',tr('Sinkronkan data'))+
  '<div class="vline"></div><span class="acc"><strong>WAVES</strong><small>'+tr('Akun tim')+'</small></span>'+languagePicker()+btn('logout',icon('exit',17)+'<span class="logout-name">'+L('Keluar','Log out')+'</span>','border',L('Keluar','Log out'))+'</div></header>'+
  '<main id="main"><div class="intro"><h1>'+esc(heading)+'</h1>'+btn('csv',icon('download',16)+tr('Ekspor CSV'),'border')+'</div>'+content()+'</main></div>';
@@ -310,11 +316,11 @@ function deletion(e){
 function csv(){
  const items=programItems(year||programFilter);
  if(page==='logframe'&&!euBook)return notify(tr('Tunggu hingga lembar selesai dimuat.'));
- const data=page==='logframe'?euCsv():journalExport(page==='list'?filteredActivities(items):items);
+ const data=page==='training'?trainingExport():page==='logframe'?euCsv():journalExport(page==='list'?filteredActivities(items):items);
  const lines=data.map(row=>row.map(value=>{
   const v=String(value??'');return '"'+(/^\s*[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"';
  }).join(',')).join('\r\n');
- const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\uFEFF',lines],{type:'text/csv'}));link.download='WAVES-'+(page==='logframe'?euBook[euIndex].name+'-':page==='risks'?tr('Risiko-'):page==='list'?tr('Aktivitas-'):'')+now+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\uFEFF',lines],{type:'text/csv'}));link.download='WAVES-'+(page==='training'?'Training-Achievement-':page==='logframe'?euBook[euIndex].name+'-':page==='risks'?tr('Risiko-'):page==='list'?tr('Aktivitas-'):'')+now+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
 }
 document.addEventListener('click',ev=>{
  const value=ev.target.closest('[data-action]')?.dataset.action;
@@ -325,6 +331,10 @@ document.addEventListener('click',ev=>{
  switch(action){
   case 'eu':return euAction(...value.split(':').slice(1));
   case 'nav':return navigate(b,'',b==='home'?'':year||'');
+  case 'newTraining':return trainingForm();
+  case 'editTraining':return trainingForm(state.trainings[b]);
+  case 'trainingFiles':return trainingFiles(state.trainings[b]);
+  case 'trainingReset':return navigate('training','',programFilter);
   case 'newRisk':return riskEditor();
   case 'editRisk':return riskEditor(state.risks[b]);
   case 'clearQuery':return navigate('risks','',programFilter);
@@ -376,6 +386,7 @@ dialog.addEventListener('cancel',ev=>{if(working)ev.preventDefault()});
 document.addEventListener('change',ev=>{
  if(!checkSession()||working)return;
  const t=ev.target,v=t.value;
+ if(t.name==='prefill'&&t.form?.id==='trainingForm')return trainingPrefill(t.form,v);
  if(t.closest('#target')){
   if(t.name==='year'){
    const dest=$('[name=destination]');
@@ -391,12 +402,17 @@ document.addEventListener('change',ev=>{
  else return;
  render();
 });
-dialog.addEventListener('input',ev=>{if(ev.target.form?.id==='manualProgressForm')manualPreview(ev.target.form)});
+dialog.addEventListener('input',ev=>{
+ if(ev.target.form?.id==='manualProgressForm')manualPreview(ev.target.form);
+ if(ev.target.form?.id==='trainingForm')trainingPreview(ev.target.form);
+});
 document.addEventListener('submit',async ev=>{
  ev.preventDefault();const form=ev.target;
  if(form.id==='signIn'||!checkSession()||working)return;
  const field=k=>form.elements.namedItem(k).value.trim();
  try{
+  if(form.id==='trainingForm'||form.id==='trainingUpload')return await submitTraining(form,field);
+  if(form.id==='search'&&page==='training')return navigate('training','',programFilter,field('q'));
   if(form.id==='euForm')return euSave(form);
   if(form.id==='search'&&page==='logframe')return navigate('logframe','','',field('q'));
   if(form.id==='search')return navigate(page==='risks'&&!year?'risks':'list','',page==='risks'?programFilter:'',field('q'));

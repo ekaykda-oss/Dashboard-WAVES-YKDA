@@ -1,0 +1,56 @@
+aside button[data-action="nav:training"]{white-space:normal;line-height:1.4;text-align:left;font-size:.87rem;padding-right:4px;gap:10px}
+.ta-panel .panelhead{flex-wrap:wrap;gap:14px}
+.ta-count{display:inline-block;background:#e4f2ef;color:#07535d;margin-left:6px;padding:2px 9px;border-radius:10px;font-size:.82rem;vertical-align:middle}
+.ta-totals,.ta-search{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin:0 var(--p) 16px;font-size:.86rem;color:#506268;overflow-wrap:anywhere}
+.ta-totals b{color:#164950;margin-left:4px;font-variant-numeric:tabular-nums}
+.ta-totals span+span{display:flex;gap:5px;align-items:center}
+.ta-totals span+span:before{content:"";width:8px;height:8px;border-radius:50%;background:#a8265b;margin-right:2px}
+.ta-totals span:last-child:before{background:#057786}
+.ta-totals span:first-child b{font-size:1.12rem}
+.ta-table{table-layout:fixed;min-width:852px;line-height:1.48;font-variant-numeric:tabular-nums}
+.ta-table :is(th,td){white-space:normal;vertical-align:middle;padding:16px 8px;overflow-wrap:anywhere}
+.ta-table :is(th,td):first-child{width:13%;padding-left:var(--p)}
+.ta-table :is(th,td):nth-child(3){width:12%}
+.ta-table :is(th,td):is(:nth-child(4),:nth-child(5)){width:8%;text-align:right}
+.ta-table :is(th,td):nth-child(6){width:13%;padding-left:14px}
+.ta-table :is(th,td):nth-child(7){width:11%}
+.ta-table :is(th,td):last-child{width:16%;padding-right:var(--p)}
+.ta-table th{color:#174f55;font-weight:600;background:#edf6f5}
+.ta-table td:first-child strong,.ta-result{color:#075861;font-weight:650}
+.ta-table small,.ta-table progress{display:block;margin-top:4px}
+.ta-table progress{width:min(90px,100%);height:6px;accent-color:#0b776f}
+.ta-edit{display:flex;gap:5px;min-height:29px;font-size:.8rem;color:#066270;margin-top:3px;font-weight:550}
+.ta-edit:hover{text-decoration:underline}
+.ta-panel .ta-foot{font-size:.81rem;color:#536369;padding:15px var(--p);border-top:1px solid var(--line)}
+.ta-pair,.ta-auto{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ta-form :is(input,select){display:block;max-width:100%}
+.ta-auto label{margin-bottom:0}
+.ta-auto output{align-self:end;padding:11px 12px;color:#055a63;line-height:1.45;font-size:.87rem;font-weight:600;background:#e8f4f2;border-radius:9px;min-height:42px;overflow-wrap:anywhere}
+.ta-form .ta-hint,.dialogbody .ta-hint,.ta-form .ta-lock,.ta-form label small{display:block;line-height:1.55;color:#52676b;font-size:.82rem;margin:7px 0 20px}
+.ta-form .ta-lock{margin-top:-10px}
+.ta-form .ta-file{border-top:1px solid var(--line);padding-top:18px;margin-bottom:0}
+.ta-form input[type=file]{padding:9px;font-size:.85rem}
+.ta-file input::file-selector-button{border:none;background:#e8f4f2;color:#0a555c;padding:7px 10px;border-radius:6px;cursor:pointer;margin-right:9px}
+.ta-form .actions{position:sticky;bottom:0;justify-content:flex-end;flex-wrap:wrap;padding:14px 0;background:#fff;border-top:1px solid var(--line)}
+.ta-form .actions .primary{white-space:normal;padding-block:8px}
+.dialogbody:has(.ta-form){padding-bottom:2px}
+@media(max-width:908px),(min-width:941px) and (max-width:1120px){
+ .ta-table thead{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}
+ #root .ta-table,#root .ta-table tbody{display:block;width:100%;min-width:0}
+ #root .ta-table tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:18px var(--p);gap:14px 8px;border-top:1px solid var(--line)}
+ #root .ta-table td{display:block;width:100%;grid-column:span 3;border:0;padding:0;text-align:left;font-size:.89rem}
+ #root .ta-table td:nth-child(2){grid-column:1/-1;grid-row:1}
+ #root .ta-table td:nth-child(n+4):nth-child(-n+6){grid-column:span 2}
+ #root .ta-table td[data-label]:before{display:block;content:attr(data-label);font-size:.77rem;font-weight:550;color:#47616a;margin-bottom:4px}
+ .ta-totals{gap:7px 16px}
+ .ta-totals span:first-child{width:100%}
+ .ta-edit{min-height:35px}
+ .ta-form :is(input,select){font-size:1rem}
+ .ta-form input[type=date]{padding-inline:7px}
+ .ta-form .actions{gap:6px}
+}
+@media(max-width:410px){
+ .ta-pair,.ta-auto{grid-template-columns:1fr;gap:0}
+ .ta-auto output{margin-top:10px}
+ .ta-form .actions .primary{flex:1}
+}
