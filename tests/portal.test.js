@@ -192,3 +192,65 @@ test('Old password payloads, verifier replay and old sessions cannot authenticat
  assert.equal(send('sync',{token:oldToken}).code,'AUTH');
  assert.ok(login().ok);
 });
+
+const trainingRow={year:'2',code:'A1.1.2',name:'Lokakarya',date:'2027-02-08',gender:'F',target:30,progress:27,achievement:null};
+test('Training groups retain individual edits, zero values, overachievement and shared updates',()=>{
+ const {send,login}=start(),key='5'.repeat(32),key2='6'.repeat(32);
+ const first={key,value:trainingRow,version:0};
+ assert.equal(send('saveTraining',first).code,'AUTH');
+ assert.equal(send('trainingFile',{key}).code,'AUTH');
+ login();
+ const a=send('saveTraining',first).state.trainings[key];
+ assert.equal(a.version,1);assert.equal(a.achievement,null);
+ const other={...trainingRow,gender:'M',progress:0,target:0,achievement:0};
+ assert.ok(send('saveTraining',{...first,key:key2,revision:0,value:other}).ok);
+ assert.equal(send('saveTraining',first).code,'STALE');
+ const edit={...first,version:1,value:{...trainingRow,progress:36,achievement:120.75},revision:1};
+ const s=send('saveTraining',edit).state;
+ assert.equal(s.trainings[key2].gender,'M');assert.equal(s.trainings[key2].progress,0);
+ assert.equal(s.trainings[key].achievement,120.75);assert.equal(s.trainings[key].version,2);
+ assert.equal(send('saveTraining',edit).code,'STALE');
+ assert.deepEqual(send('sync',{revision:0}).state,s);
+ assert.deepEqual(login().state,s);assert.deepEqual(s.items,{});assert.deepEqual(s.evidence,{});
+});
+test('Reject malformed training data before uploads or team state writes',()=>{
+ const {send,login,files}=start();const initial=login().state;
+ const row={key:'a'.repeat(32),value:trainingRow,version:0,filename:'test.pdf',payload:'JVBERi0='};
+ for(const bad of [{year:'5'},{year:1},{code:' '},{name:''},{gender:'X'},{date:'2027-02-29'},{target:-1},{progress:2.5},{target:'5'},{achievement:0.001},{achievement:-1},{achievement:'70%'}]){
+  assert.equal(send('saveTraining',{...row,value:{...trainingRow,...bad}}).ok,false);
+ }
+ for(const bad of [{key:'../x'},{filename:'../x.pdf'},{filename:'x.exe'},{payload:'VGVzdA=='},{payload:null},{version:2}]){
+  assert.equal(send('saveTraining',{...row,...bad}).ok,false);
+ }
+ assert.equal(send('trainingFile',row).ok,false);assert.equal(files.length,0);assert.deepEqual(login().state,initial);
+});
+test('Training files stay in the correct private folder across uploads and edits',()=>{
+ const {context,send,login}=start();login();
+ const created=[],files=[],dirs=new Map();
+ function folder(path){
+  const f={getFoldersByName(n){let child=dirs.get(path+'/'+n);return {hasNext:()=>!!child,next(){const d=child;child=null;return d}}},
+   createFolder(n){const p=path+'/'+n;created.push(p);return folder(p)},
+   getFilesByName(n){return {hasNext:()=>files.includes(path+'/'+n)}},
+   createFile(b){files.push(path+'/'+b.name);return {getId:()=>'file_'+files.length,getName:()=>b.name,getSize:()=>b.getBytes().length}}};
+  dirs.set(path,f);return f;
+ }
+ const root=folder('root');folder('root/Tahun 2');context.DriveApp.getFolderById=()=>root;
+ const key='e'.repeat(32),row={key,value:trainingRow,version:0},file={key,filename:'notes.pdf',payload:'JVBERi0='};
+ const props=context.PropertiesService.getScriptProperties();
+ props.setProperty('WAVES_UPLOAD_ENABLED','false');
+ assert.equal(send('saveTraining',{...row,...file}).ok,false);
+ props.setProperty('WAVES_UPLOAD_ENABLED','true');
+ assert.equal(send('saveTraining',{...row,...file,value:{...trainingRow,year:'1'}}).ok,false);
+ assert.equal(created.length,0);
+ const first=send('saveTraining',{...row,...file}).state.trainings[key];
+ assert.deepEqual(files,['root/Tahun 2/Training Achievement/TA-'+key+'/notes.pdf']);
+ assert.equal(first.files[0].driveId,'file_1');assert.ok(!JSON.stringify(first).includes(file.payload));
+ assert.equal(send('trainingFile',{...file,version:1}).ok,false);
+ assert.equal(send('trainingFile',{...file,filename:'other.pdf',version:0}).code,'STALE');
+ assert.equal(send('trainingFile',{...file,filename:'other.pdf',version:1,id:'1:baseline',value:{year:'1'}}).ok,true);
+ assert.equal(send('saveTraining',{...row,version:2,value:{...trainingRow,year:'1'}}).ok,false);
+ const saved=send('saveTraining',{...row,version:2,value:{...trainingRow,name:'Renamed'}}).state;
+ assert.equal(files.length,2);assert.equal(created.length,2);assert.equal(saved.trainings[key].files.length,2);
+ assert.equal(saved.trainings[key].files[1].driveId,'file_2');assert.deepEqual(saved.evidence,{});
+ assert.deepEqual(login().state,saved);
+});

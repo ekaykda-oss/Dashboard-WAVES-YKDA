@@ -23,3 +23,9 @@ Sesi tim diperlukan untuk membaca sumber dan menyimpan perubahan. Nilai, susunan
 Antarmuka menyimpan pilihan bahasa Indonesia atau Inggris di perangkat. Label Target Output memakai kunci expectedOutput yang sama. Persentase per rapat disimpan sebagai bilangan bulat 10 hingga 100 dalam kelipatan 10 atau null untuk nilai kosong. Teks progres lama disimpan sebagai legacyProgress saat catatan disunting. Nilai laporan kegiatan dan Gantt tetap terpisah.
 
 Akun tetap satu. Simpan hanya verifikator di WAVES_TEAM_VERIFIER pada Script Properties privat. Untuk membuatnya, jalankan loginProof dari language.js di lingkungan privat dengan kata sandi UTF-8 tanpa pemangkasan. Gunakan SHA-256 dari teks heksadesimal yang dihasilkan lalu simpan hasilnya sebagai 64 digit heksadesimal kecil. Jangan masukkan nilai apa pun dari proses ini dalam Git, log atau URL. Properti kata sandi lama tidak digunakan. Versi 7 memakai ruang kunci sesi baru agar sesi versi terdahulu tidak berlaku lagi.
+
+## Training Achievement (versi 8)
+
+Satu baris mewakili satu kelompok peserta per sesi dan jenis kelamin. Isi target serta progres dalam jumlah peserta kelompok itu. Jika achievement kosong, antarmuka menghitung progres dibagi target dalam persen. Target nol tanpa persentase manual ditampilkan sebagai tanda pisah. Nilai manual disimpan terpisah dari rumus. Tabel mencatat partisipasi per sesi dan tidak menghitung individu unik lintas pelatihan.
+
+Setiap entri memiliki ID dan versi untuk mencegah perubahan bersamaan saling menimpa. Saat unggahan pertama, layanan membuat subfolder Training Achievement dan TA-<ID> di folder tahun program yang sudah terdaftar. Setelah ada lampiran, tahun terkunci untuk mempertahankan lokasi folder. Tidak ada izin Drive yang diubah. File maksimum 10 MiB per unggahan mengikuti validasi dan kuota portal. Tautan ke file memerlukan izin baca dari pemilik Drive. Data lama tidak perlu dimigrasikan.

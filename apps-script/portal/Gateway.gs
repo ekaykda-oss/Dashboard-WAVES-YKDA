@@ -246,7 +246,7 @@ function uniqueFolder_(parent,names) {
 }
 // Single-account WAVES project. Paste this entire file as the only script.
 // Set WAVES_TEAM_VERIFIER in private Script Properties. The previous upload code is not used.
-function doGet(){return respond_({service:'WAVES',version:7,loginRequired:true});}
+function doGet(){return respond_({service:'WAVES',version:8,loginRequired:true});}
 function respond_(body){return ContentService.createTextOutput(JSON.stringify(body)).setMimeType(ContentService.MimeType.JSON);}
 function require_(ok,message,code){if(!ok)throw {reason:message||'Data tidak valid.',code:code||'INVALID'};}
 function clean_(v,limit,required){
@@ -288,9 +288,13 @@ function loadTeam_(props){
   return state;
 }
 // Alternate banks. Commit the pointer only after all replacement chunks have been written.
-function saveTeam_(props,state){
+function packTeam_(state){
   const value=Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(state),'application/json')).getBytes());
   require_(value.length<=200000,'Kapasitas pencatatan penuh. Hubungi pengelola.','FULL');
+  return value;
+}
+function saveTeam_(props,state){
+  const value=packTeam_(state);
   const bank=state.revision%2,parts={},count=Math.ceil(value.length/8000);
   for(let i=0;i<count;i++)parts['TEAM_'+bank+'_'+i]=value.slice(8000*i,8000*(i+1));
   props.setProperties(parts,false);
@@ -364,8 +368,30 @@ function attachLink_(s,p){
   require_(!list.some(q=>q.url===url),'Tautan tersebut telah tersimpan.');
   list.push({key:randomId_(),kind:'link',url,name:clean_(p.title,160)||url.split('/')[2],at:new Date().toISOString()});
 }
-function uploadTeam_(s,p,props){
-  const item=active_(s,p.id),name=p.filename,ext=fileExtension_(name),payload=p.payload;
+function activityFolder_(s,p,year){
+  let route=p.id;
+  while(!WAVES_ACTIVITIES[route]&&s.items[route].parent)route=s.items[route].parent;
+  // Bind to the official ancestor when present. Custom roots receive a stable, system-named destination.
+  const fixed=WAVES_ACTIVITIES[route];
+  const folderName=fixed?fixed.name:'WAVES - '+route.slice(9);
+  let dest=uniqueFolder_(year,[folderName]);
+  if(!fixed&&!dest&&!year.getFoldersByName(folderName).hasNext())dest=year.createFolder(folderName);
+  require_(dest,'Folder tujuan belum terdaftar atau duplikat. Hubungi pengelola.');
+  return {dest,folderName};
+}
+function trainingFolder_(year,key){
+  // Only server-defined folder names and a validated, immutable entry key.
+  function child(parent,name){
+    const folder=uniqueFolder_(parent,[name]);
+    require_(folder||!parent.getFoldersByName(name).hasNext(),'Folder tujuan belum terdaftar atau duplikat. Hubungi pengelola.');
+    return folder||parent.createFolder(name);
+  }
+  const folderName='TA-'+key;
+  return {dest:child(child(year,'Training Achievement'),folderName),folderName};
+}
+function uploadTeam_(s,p,props,training){
+  const y=training?training.year:active_(s,p.id).year;
+  const name=p.filename,ext=fileExtension_(name),payload=p.payload;
   require_(props.getProperty('WAVES_UPLOAD_ENABLED')==='true','Upload belum aktif.');
   require_(ext&&validEncoded_(payload),'Periksa nama dan format berkas.');
   const bytes=Utilities.base64DecodeWebSafe(payload),n=bytes.length;
@@ -375,21 +401,53 @@ function uploadTeam_(s,p,props){
   if(!q||q.day!==day)q={day,count:0,bytes:0};
   require_(q.count<DAILY_FILES&&q.bytes+n<=DAILY_BYTES,'Batas unggahan harian tercapai.');
   const root=DriveApp.getFolderById(props.getProperty('WAVES_MAIN_FOLDER_ID'));
-  const year=uniqueFolder_(root,['Tahun '+p.id[0],'Year '+p.id[0]]);
+  const year=uniqueFolder_(root,['Tahun '+y,'Year '+y]);
   require_(year,'Folder tahun belum tersedia atau duplikat.');
-  let route=p.id;
-  while(!WAVES_ACTIVITIES[route]&&s.items[route].parent)route=s.items[route].parent;
-  // Bind to the official ancestor when present. Custom roots receive a stable, system-named destination.
-  const fixed=WAVES_ACTIVITIES[route];
-  const folderName=fixed?fixed.name:'WAVES - '+route.slice(9);
-  let dest=uniqueFolder_(year,[folderName]);
-  if(!fixed&&!dest&&!year.getFoldersByName(folderName).hasNext())dest=year.createFolder(folderName);
-  require_(dest,'Folder tujuan belum terdaftar atau duplikat. Hubungi pengelola.');
+  const {dest,folderName}=training?trainingFolder_(year,training.key):activityFolder_(s,p,year);
   require_(!dest.getFilesByName(name).hasNext(),'Nama berkas sudah digunakan. Gunakan nama versi baru.');
+  const entry={key:randomId_(),kind:'file',name,folder:folderName,bytes:n,at:new Date().toISOString()};
+  if(training){
+    // Check capacity before making an irreversible write to Drive.
+    training.files.push(entry);
+    if(packTeam_(s).length>199500)require_(false,'Kapasitas pencatatan penuh. Hubungi pengelola.','FULL');
+  }else (s.evidence[p.id]||(s.evidence[p.id]=[])).push(entry);
   q.count++;q.bytes+=n;props.setProperty('WAVES_DAILY_STATE',JSON.stringify(q));
   const file=dest.createFile(Utilities.newBlob(bytes,MIME[ext],name));
   require_(file&&file.getId()&&file.getName()===name&&file.getSize()===n,'Periksa folder Drive sebelum mengulang pengiriman.');
-  (s.evidence[p.id]||(s.evidence[p.id]=[])).push({key:randomId_(),kind:'file',name,folder:folderName,bytes:n,at:new Date().toISOString()});
+  if(training)entry.driveId=String(file.getId());
+}
+
+// Keep separate rows for different sessions or participant groups, even with the same code.
+function saveTraining_(s,p,props){
+  const list=s.trainings||(s.trainings={}),key=p.key;
+  require_(typeof key==='string'&&/^[a-f0-9]{32}$/.test(key));
+  const old=list[key];
+  require_(Number.isSafeInteger(p.revision)&&p.revision>=0&&p.revision<=s.revision);
+  require_(p.version===(old?old.version:0),'Data pelatihan berubah. Tutup formulir dan sinkronkan ulang.','STALE');
+  const row={key,version:p.version+1,files:old?old.files:[],updatedAt:new Date().toISOString()};
+  if(p.action==='trainingFile'){
+    require_(old,'Pelatihan tidak ditemukan.');
+    Object.assign(row,old,{version:old.version+1,updatedAt:new Date().toISOString()});
+  }else{
+    const v=p.value;
+    require_(v&&typeof v==='object'&&!Array.isArray(v));
+    require_(['1','2','3','4'].includes(v.year),'Tahun tidak valid.');
+    require_(!row.files.length||v.year===old.year,'Tahun pelatihan dengan dokumen tidak dapat diubah.');
+    require_(typeof v.date==='string'&&validDay_(v.date),'Tanggal pelatihan tidak valid.');
+    require_(['M','F'].includes(v.gender),'Pilih jenis kelamin.');
+    require_([v.target,v.progress].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000),
+      'Isi target dan progres dengan jumlah peserta yang valid.');
+    const a=v.achievement;
+    require_(a===null||(Number.isFinite(a)&&a>=0&&a<=1e8&&Math.round(a*100)/100===a),
+      'Periksa persentase pencapaian.');
+    Object.assign(row,{year:v.year,code:clean_(v.code,80,true),name:clean_(v.name,240,true),
+      date:v.date,gender:v.gender,target:v.target,progress:v.progress,achievement:a});
+  }
+  list[key]=row;
+  if(p.action==='trainingFile'||p.filename!==undefined||p.payload!==undefined){
+    require_(!row.files.some(f=>f.name===p.filename),'Nama berkas sudah digunakan. Gunakan nama versi baru.');
+    uploadTeam_(s,p,props,row);
+  }
 }
 // Notes and risks share the existing authenticated state. No private content in the static site.
 function meetingText_(v,max,required){
@@ -509,6 +567,9 @@ function saveEu_(s,p){
 }
 
 function mutateTeam_(s,p,props){
+  if(p.action==='saveTraining'||p.action==='trainingFile'){
+    saveTraining_(s,p,props);s.revision++;saveTeam_(props,s);return;
+  }
   if(p.action==='logframe'){
     saveEu_(s,p);s.revision++;saveTeam_(props,s);return;
   }
@@ -565,7 +626,7 @@ function doPost(e){
     }
     const s=loadTeam_(props);
     if(p.action==='sync'&&p.revision===s.revision)return respond_({ok:true,unchanged:true});
-    if(!['login','sync'].includes(p.action)){writing=p.action==='file';mutateTeam_(s,p,props);}
+    if(!['login','sync'].includes(p.action)){writing=p.action==='file'||p.action==='trainingFile'||(p.action==='saveTraining'&&p.payload!==undefined);mutateTeam_(s,p,props);}
     return respond_({ok:true,...session,state:s,catalog:p.action==='login'?WAVES_ACTIVITIES:undefined});
   }catch(err){
     return respond_({ok:false,code:err.code||'ERROR',message:err.reason||(writing?'Verifikasi hasil di Drive sebelum mengulang upload.':'Layanan belum tersedia. Coba lagi atau hubungi pengelola.')});
